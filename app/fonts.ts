@@ -17,16 +17,6 @@ export const sfPro = localFont({
       weight: '700',
       style: 'normal',
     },
-    {
-      path: './fonts/SFProDisplay-ThinItalic.woff2',
-      weight: '300',
-      style: 'italic',
-    },
-    {
-      path: './fonts/SFProDisplay-SemiboldItalic.woff2',
-      weight: '600',
-      style: 'italic',
-    }
   ],
   variable: '--font-sf-pro',
   display: 'swap',

@@ -20,11 +20,11 @@ import { HiOutlineEyeSlash } from "react-icons/hi2";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { noAuthGetRequest, noAuthPostRequest } from "@/api/axiosIntance";
+import { noAuthGetRequest } from "@/api/axiosIntance";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { baseReducer } from "@/store";
+import { signIn } from "@/lib/session/client";
 
 const formSchema = z.object({
   password: z
@@ -46,17 +46,6 @@ const formSchema = z.object({
 type Payload = {
   token: string;
   password: string;
-}
-
-interface Response {
-  message: string;
-  data: {
-    access_token: string;
-    refresh_token: string;
-    user: User;
-    requires_2fa: boolean;
-    email: string;
-  };
 }
 
 interface Invite {
@@ -88,8 +77,6 @@ export default function AcceptInvitePage() {
   const invite: Invite | undefined = inviteResponse?.data?.data ?? inviteResponse?.data;
   const [signedIn, setSignedIn] = useState(false);
   
-  const { setUser, setToken, setRefreshToken } = baseReducer.getState();
-  
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -99,8 +86,7 @@ export default function AcceptInvitePage() {
   });
   
   const { mutateAsync, isPending } = useMutation({
-    mutationFn: (payload: Payload) =>
-      noAuthPostRequest("super-admin/invitations/accept-invitation/", payload),
+    mutationFn: (payload: Payload) => signIn("accept-invitation", payload),
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -111,13 +97,7 @@ export default function AcceptInvitePage() {
       });
       // The response body is undocumented: sign in if it carries a session,
       // otherwise send the new member to the login page.
-      const session = (response?.data as Partial<Response>)?.data;
-      if (session?.access_token && session.user) {
-        setUser(session.user);
-        setToken(session.access_token);
-        setRefreshToken(session.refresh_token);
-        setSignedIn(true);
-      }
+      if (response.started) setSignedIn(true);
 
       setOpenSuccess(true);
     } catch (error) {

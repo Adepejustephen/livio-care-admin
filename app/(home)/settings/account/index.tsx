@@ -2,17 +2,18 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import useCustomQuery from "@/hooks/useCustomQuery";
+import { unwrap } from "@/lib/unwrap";
 import useMutate from "@/hooks/useMutate";
 import { ServiceTypes } from "@/lib/config";
 // Import Skeleton
 import { Skeleton } from "@/components/ui/skeleton";
-import { removeInitialsFromName } from "@/lib/utils";
+import { getInitials } from "@/lib/utils";
 import { useUploadFile } from "@/hooks/useUploadFile";
 import { ApiResponseError } from "@/interfaces/axios";
 import { toast } from "sonner";
@@ -30,6 +31,8 @@ interface PersonalResponse {
 export default function AccountSettingsPage() {
   const user = useUser();
   const setUser = useSetUser();
+  // Platform admins do not belong to an agency
+  const hasAgency = !!user?.agency;
   const [personal, setPersonal] = useState({
     first_name: "",
     last_name: "",
@@ -49,12 +52,12 @@ export default function AccountSettingsPage() {
   });
 
   // Fetch agency profile
-  const { data: agencyRes, isPending: loadingAgency } =
+  const { data: agencyRes, isLoading: loadingAgency } =
     useCustomQuery<AgencyProfile>(
       {
         url: "auth/profile/agency/",
       },
-      { queryKey: ["agency-profile"] }
+      { queryKey: ["agency-profile"], enabled: hasAgency }
     );
 
   // Fetch user profile
@@ -94,7 +97,7 @@ export default function AccountSettingsPage() {
   // Render page skeleton when loading
 
   useEffect(() => {
-    const agency = agencyRes;
+    const agency = unwrap(agencyRes);
     if (agency) {
       setOrganization({
         name: agency.name || "",
@@ -108,7 +111,7 @@ export default function AccountSettingsPage() {
   }, [agencyRes]);
 
   useEffect(() => {
-    const user = userRes
+    const user = unwrap(userRes);
     if (user) {
       setPersonal({
         first_name: user.first_name || "",
@@ -201,7 +204,7 @@ export default function AccountSettingsPage() {
       <div>
         <h2 className="text-xl font-semibold mb-2">Account Settings</h2>
         <p className="text-sm text-gray-500">
-          Manage personal and organization profiles.
+          {hasAgency ? "Manage personal and agency profiles." : "Manage your personal profile."}
         </p>
       </div>
 
@@ -211,21 +214,18 @@ export default function AccountSettingsPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
           <Avatar className="w-24 h-24 border-primary border">
             <AvatarImage
-              src={
-                tempAvatarUrl ||
-                personal.profile_picture ||
-                `https://avatar.iran.liara.run/username?username=${removeInitialsFromName(
-                  personal.first_name + personal.last_name
-                )}`
-              }
+              src={tempAvatarUrl || personal.profile_picture || undefined}
               alt={personal.first_name}
             />
+            <AvatarFallback className="text-2xl font-medium text-primary">
+              {getInitials(personal.first_name, personal.last_name)}
+            </AvatarFallback>
           </Avatar>
           <div>
             <h3 className="font-medium">
               {personal.first_name} {personal.last_name}
             </h3>
-            <p className="text-sm text-primary">Admin</p>
+            <p className="text-sm text-primary">{user?.role ?? "Admin"}</p>
           </div>
           <div className="sm:ml-auto space-x-2">
             <Button
@@ -294,7 +294,7 @@ export default function AccountSettingsPage() {
             onClick={handleSavePersonal}
             isLoading={uploadingAvatar || updatingUser}
             loadingText={uploadingAvatar ? "Uploading..." : "Updating..."}
-            disabled={updatingUser || loadingUser}
+            disabled={updatingUser || !unwrap(userRes)}
             className="bg-purple-100 text-primary hover:bg-purple-200"
           >
             Update profile
@@ -303,66 +303,68 @@ export default function AccountSettingsPage() {
       </div>
 
       {/* Organization Profile */}
-      <div className="space-y-6">
-        <h3 className="text-lg font-semibold">Agency Profile</h3>
+      {hasAgency && (
+        <div className="space-y-6">
+          <h3 className="text-lg font-semibold">Agency Profile</h3>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <Label className="text-sm font-medium mb-2 block">
-              Agency Name
-            </Label>
-            <Input
-              value={organization.name}
-              onChange={(e) =>
-                setOrganization((o) => ({ ...o, name: e.target.value }))
-              }
-              className="bg-[#F9FAFB]"
-            />
-          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <Label className="text-sm font-medium mb-2 block">
+                Agency Name
+              </Label>
+              <Input
+                value={organization.name}
+                onChange={(e) =>
+                  setOrganization((o) => ({ ...o, name: e.target.value }))
+                }
+                className="bg-[#F9FAFB]"
+              />
+            </div>
 
-          <div>
-            <Label className="text-sm font-medium mb-2 block">
-              Postal Code
-            </Label>
-            <Input
-              value={organization.postal_code}
-              onChange={(e) =>
-                setOrganization((o) => ({ ...o, postal_code: e.target.value }))
-              }
-              className="bg-[#F9FAFB]"
-            />
-          </div>
+            <div>
+              <Label className="text-sm font-medium mb-2 block">
+                Postal Code
+              </Label>
+              <Input
+                value={organization.postal_code}
+                onChange={(e) =>
+                  setOrganization((o) => ({ ...o, postal_code: e.target.value }))
+                }
+                className="bg-[#F9FAFB]"
+              />
+            </div>
 
-          <div className="col-span-1 md:col-span-2">
-            <Label className="text-sm font-medium mb-2 block">
-              Services Offered
-            </Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {ServiceTypes.map((service) => (
-                <label key={service.id} className="flex items-center space-x-2">
-                  <Checkbox
-                    checked={organization.services_offered.includes(service.id)}
-                    onCheckedChange={() => toggleService(service.id)}
-                  />
-                  <span className="text-sm">{service.label}</span>
-                </label>
-              ))}
+            <div className="col-span-1 md:col-span-2">
+              <Label className="text-sm font-medium mb-2 block">
+                Services Offered
+              </Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                {ServiceTypes.map((service) => (
+                  <label key={service.id} className="flex items-center space-x-2">
+                    <Checkbox
+                      checked={organization.services_offered.includes(service.id)}
+                      onCheckedChange={() => toggleService(service.id)}
+                    />
+                    <span className="text-sm">{service.label}</span>
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div className="flex justify-end">
-          <Button
-            onClick={handleSaveOrganization}
-            disabled={updatingAgency || loadingAgency}
-            isLoading={updatingAgency}
-            loadingText="Updating..."
-            className="bg-purple-100 text-primary hover:bg-purple-200"
-          >
-            Update Agency
-          </Button>
+          <div className="flex justify-end">
+            <Button
+              onClick={handleSaveOrganization}
+              disabled={updatingAgency || !unwrap(agencyRes)}
+              isLoading={updatingAgency}
+              loadingText="Updating..."
+              className="bg-purple-100 text-primary hover:bg-purple-200"
+            >
+              Update Agency
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -2,31 +2,23 @@
 
 import { useAuthenticated } from "@/hooks/useAuthentication";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useReady } from "@/store";
+import { useEffect } from "react";
 
 export default function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [isLoading, setIsLoading] = useState(true);
+  const ready = useReady();
   const router = useRouter();
   const isAuth = useAuthenticated();
 
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        if (isAuth) {
-          await router.push("/dashboard");
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    checkAuth();
+    if (isAuth) router.replace("/dashboard");
   }, [isAuth, router]);
 
-  if (isLoading) {
+  if (!ready) {
     return (
       <div className="h-screen flex items-center justify-center">
         <div className="flex space-x-2">

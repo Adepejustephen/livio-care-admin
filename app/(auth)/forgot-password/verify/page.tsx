@@ -41,6 +41,11 @@ export default function PaswordVerificationPage() {
     url: "auth/password-reset/request-otp/",
   });
 
+  // The email is only held in memory, so a reload has to start again
+  useEffect(() => {
+    if (!email) router.replace("/forgot-password");
+  }, [email, router]);
+
   useEffect(() => {
     let timer: NodeJS.Timeout;
     if (countdown > 0) {

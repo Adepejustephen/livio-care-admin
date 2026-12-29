@@ -41,3 +41,9 @@ export const removeInitialsFromName = (name: string): string => {
   
   return filteredWords.join(' ').trim();
 };
+
+export const getInitials = (...names: (string | null | undefined)[]): string =>
+  names
+    .map((name) => name?.trim().charAt(0) ?? "")
+    .join("")
+    .toUpperCase();

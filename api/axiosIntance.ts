@@ -1,3 +1,5 @@
+import { API_BASE_URL } from "@/lib/apiUrl";
+import { renewAccessToken } from "@/lib/session/client";
 import { baseReducer } from "@/store";
 import axios, {
   AxiosError,
@@ -8,7 +10,7 @@ import axios, {
 
 
 const axiosInstance = axios.create({
-  baseURL: "https://api.livioca.com/api",
+  baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
     "Accept": "application/json",
@@ -41,28 +43,8 @@ const bearer = (token: string | null) => `Bearer ${token}`;
 
 // One refresh at a time: parallel 401s share the same request.
 let refreshing: Promise<string | null> | null = null;
-
-/**
- * Exchanges the refresh token for a new access token. Resolves to null when the
- * server rejects the refresh token. Network and server errors are thrown, so a
- * blip never signs the user out.
- */
-const refreshAccessToken = (): Promise<string | null> => {
-  refreshing ??= (async () => {
-    const { refresh } = baseReducer.getState();
-    if (!refresh) return null;
-    try {
-      const res = await noAuthAxiosInstance.post("auth/token/refresh/", { refresh });
-      const access: string | undefined = res.data?.access ?? res.data?.data?.access;
-      if (!access || baseReducer.getState().refresh !== refresh) return null;
-      baseReducer.getState().setToken(access);
-      return access;
-    } catch (error) {
-      const status = (error as AxiosError).response?.status;
-      if (status === 400 || status === 401 || status === 403) return null;
-      throw error;
-    }
-  })().finally(() => {
+const refreshAccessToken = () => {
+  refreshing ??= renewAccessToken().finally(() => {
     refreshing = null;
   });
   return refreshing;
@@ -109,7 +91,7 @@ export const getAxiosInstance = () => {
 };
 
 const noAuthAxiosInstance = axios.create({
-  baseURL: "https://api.livioca.com/api",
+  baseURL: API_BASE_URL,
   headers: {
     "Content-Type": "application/json",
     "Accept": "application/json",
@@ -165,7 +147,6 @@ export const putRequest = async <T extends unknown = unknown>(
   payload: T,
   config?: AxiosRequestConfig
 ) => {
-  console.log(payload);
   const res = await getAxiosInstance().put(`${url}`, payload, config);
   return res;
   // re

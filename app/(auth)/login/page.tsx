@@ -17,9 +17,10 @@ import { useForm } from "react-hook-form";
 import * as z from "zod";
 import { IoEyeSharp } from "react-icons/io5";
 import { HiOutlineEyeSlash } from "react-icons/hi2";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import useMutate from "@/hooks/useMutate";
+import { useMutation } from "@tanstack/react-query";
+import { signIn } from "@/lib/session/client";
 import { ApiResponseError } from "@/interfaces/axios";
 import { toast } from "sonner";
 
@@ -32,22 +33,15 @@ const formSchema = z.object({
 
 type Payload = z.infer<typeof formSchema>;
 
-interface Response {
-  message: string;
-  data: {
-    access_token: string;
-    refresh_token: string;
-    user: User;
-    requires_2fa: boolean;
-    email: string;
-  };
-}
-
 export default function LoginPage() {
   const router = useRouter();
-  const { setUser, setToken, setEmail, setRefreshToken } =
+  const { setEmail, setPassword } =
     baseReducer.getState();
   const [showPwd, setShowPwd] = useState(false);
+
+  // Fetch the dashboard code while the user types
+  useEffect(() => router.prefetch("/dashboard"), [router]);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -55,9 +49,8 @@ export default function LoginPage() {
       password: "",
     },
   });
-  const { mutateAsync, isPending } = useMutate<Response, Payload>({
-    type: "post",
-    url: "/auth/login/",
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (payload: Payload) => signIn("login", payload),
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -65,15 +58,15 @@ export default function LoginPage() {
       const response = await mutateAsync(values);
 
       if (response?.data?.data?.requires_2fa) {
-        setEmail(response?.data?.data?.email);
+        setEmail(response.data.data.email || values.email);
+        // The 2FA endpoint needs the password again along with the code
+        setPassword(values.password);
         router.push("/two-auth");
-      } else {
-        setUser(response?.data?.data?.user);
-        setRefreshToken(response?.data?.data?.refresh_token);
-        setToken(response?.data?.data?.access_token);
+      } else if (response.started) {
         router.push("/dashboard");
+      } else {
+        toast.error("Login failed");
       }
-      
     } catch (error) {
       const err = error as ApiResponseError;
 
@@ -182,13 +175,6 @@ export default function LoginPage() {
               </Button>
             </form>
           </Form>
-
-          <div className="text-center text-[14px] mt-6">
-            <span className="text-[#666666]">Don&apos;t have an account? </span>
-            <Link href="/signup" className="primary text-primary font-bold">
-              Sign Up
-            </Link>
-          </div>
         </div>
       </div>
     </div>

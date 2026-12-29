@@ -176,7 +176,7 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid md:grid-cols-2 grid-cols-1 gap-6">
-        <Card className="md:col-span-2 p-4">
+        <Card className="md:col-span-2 p-4 ">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-sm font-medium">Revenue Overview</h2>
             <Select value={year} onValueChange={setYear}>

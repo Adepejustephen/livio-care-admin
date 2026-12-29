@@ -3,6 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { LoadingDialog } from "@/components/ui/loading-dialog";
 import useMutate from "@/hooks/useMutate";
+import { useMutation } from "@tanstack/react-query";
+import { signIn } from "@/lib/session/client";
 import { ApiResponseError } from "@/interfaces/axios";
 
 import { baseReducer } from "@/store";
@@ -26,29 +28,28 @@ interface Payload {
   otp: string;
 }
 export default function VerificationPage() {
-  const {
-    setUser,
-    setToken,
-    email,
-    setEmail,
-    setPassword,
-    password,
-    setRefreshToken,
-  } = baseReducer.getState();
+  // Read once: both are cleared as soon as the session starts
+  const [{ email, password }] = useState(() => baseReducer.getState());
+  const { setPassword } = baseReducer.getState();
   const [code, setCode] = useState(["", "", "", "", "",""]);
   const [countdown, setCountdown] = useState(90); // 1min 30sec in seconds
   const [canResend, setCanResend] = useState(false);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const router = useRouter();
 
-  const { mutateAsync, isPending } = useMutate<Response, Payload>({
-    type: "post",
-    url: "auth/login/2fa/",
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (payload: Payload) => signIn("login-2fa", payload),
   });
   const resendMutation = useMutate<Response, { email: string }>({
     type: "post",
-    url: "auth/resend-verification/",
+    url: "auth/resend-otp/",
   });
+
+  // The password is not stored, so a reload of this page has to start again
+  useEffect(() => {
+    const { email, password, token } = baseReducer.getState();
+    if (!token && (!email || !password)) router.replace("/login");
+  }, [router]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -100,6 +101,14 @@ export default function VerificationPage() {
     }
   };
 
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    e.preventDefault();
+    const digits = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+    if (!digits) return;
+    setCode(Array.from({ length: 6 }, (_, i) => digits[i] ?? ""));
+    inputRefs.current[Math.min(digits.length, 5)]?.focus();
+  };
+
   const handleKeyDown = (
     index: number,
     e: React.KeyboardEvent<HTMLInputElement>
@@ -111,24 +120,21 @@ export default function VerificationPage() {
 
   const handleSubmit = async () => {
     const verificationCode = code.join("");
-    if (verificationCode.length !== 6) {
+    // Documented codes have 4 digits and this screen has room for 6
+    if (verificationCode.length < 4) {
       toast.info("Please enter the complete verification code");
       return;
     }
 
     try {
       // Simulate API call
-      const response = await mutateAsync({
+      const { started } = await mutateAsync({
         email,
         password,
         otp: verificationCode,
       });
-      setToken(response?.data?.data?.access_token);
-      setRefreshToken(response?.data?.data?.refresh_token);
-      setUser(response?.data?.data?.user);
-      setEmail("");
-      setPassword("");
-      router.push("/dashboard");
+      if (started) router.push("/dashboard");
+      else toast.error("Verification failed. Please try again.");
     } catch (error) {
       const err = error as ApiResponseError;
 
@@ -162,7 +168,7 @@ export default function VerificationPage() {
             </p>
           </div>
 
-          <div className="flex justify-center gap-4 mb-8">
+          <div className="flex justify-center gap-2 sm:gap-3 mb-8">
             {code.map((digit, index) => (
               <input
                 key={index}
@@ -170,11 +176,15 @@ export default function VerificationPage() {
                   inputRefs.current[index] = el;
                 }}
                 type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                aria-label={`Digit ${index + 1}`}
                 maxLength={1}
+                onPaste={handlePaste}
                 value={digit}
                 onChange={(e) => handleInputChange(index, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(index, e)}
-                className="w-16 h-16 text-center text-2xl font-semibold bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                className="w-12 h-14 text-center text-2xl font-semibold bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
               />
             ))}
           </div>
@@ -193,16 +203,19 @@ export default function VerificationPage() {
               </div>
             )}
             <button
-              onClick={() => router.push("/signup")}
+              onClick={() => {
+                setPassword("");
+                router.push("/login");
+              }}
               className="text-[#666666] hover:text-[#4C1D95]"
             >
-              Change email address
+              Back to login
             </button>
           </div>
 
           <Button
             onClick={handleSubmit}
-            disabled={isPending || code.length < 6}
+            disabled={isPending || code.join("").length < 4}
             isLoading={isPending} loadingText="Verifying..."
             className="w-full h-[48px]  text-white text-sm font-medium rounded-lg"
           >

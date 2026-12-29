@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { persist, combine, PersistOptions } from "zustand/middleware";
+import { combine } from "zustand/middleware";
 import {
   createSelectorHooks,
   ZustandHookSelectors,
@@ -15,7 +15,8 @@ type InitialState = {
   email: string;
   password: string;
   token: string | null;
-  refresh: string | null;
+  /** False until the stored session has been checked after a page load. */
+  ready: boolean;
   authorities: string[];
 };
 
@@ -25,7 +26,8 @@ type Actions = {
   setEmail: (user: InitialState["email"]) => void;
   setPassword: (user: InitialState["password"]) => void;
   setToken: (user: InitialState["token"]) => void;
-  setRefreshToken: (user: InitialState["refresh"]) => void;
+  setSession: (user: User, token: string) => void;
+  setReady: (ready: boolean) => void;
   setAuthorities: (user: InitialState["authorities"]) => void;
 
 };
@@ -35,7 +37,7 @@ const initialState: InitialState = {
   email: "",
   password: "",
   token: null,
-  refresh: null,
+  ready: false,
   authorities: [],
 };
 
@@ -44,35 +46,22 @@ const reducer = combine(initialState, (set) => ({
   setEmail: (email: InitialState["email"]) => set({ email }),
   setPassword: (password: InitialState["password"]) => set({ password }),
   setToken: (token: InitialState["token"]) => set({ token }),
-  setRefreshToken: (refresh: InitialState["refresh"]) => set({ refresh }),
+  setSession: (user: User, token: string) =>
+    set({ user, token, email: "", password: "" }),
+  setReady: (ready: boolean) => set({ ready }),
   setAuthorities: (authorities: InitialState["authorities"]) => {
     set({ authorities });
   },
   setReset: () => {
-    set(initialState)
+    set(({ ready }) => ({ ...initialState, ready }));
   }
 }));
 
-// const logger = (config) => (set, get, api) => {
-//   return config(
-//     (args) => {
-//       // console.log("studio  applying", args);
-//       set(args);
-//       // console.log("studio  new state", get());
-//     },
-//     get,
-//     api
-//   );
-// };
-
 type Selectors = InitialState & Actions;
 
-const persistConfig: PersistOptions<Selectors> = {
-  name: "auth"
-}
-
-export const baseReducer = create(persist(reducer, persistConfig));
-
+// Held in memory only. Tokens and personal details must never reach localStorage:
+// the refresh token stays in an HttpOnly cookie, see app/api/session.
+export const baseReducer = create(reducer);
 
 export const {
   useUser,
@@ -82,11 +71,10 @@ export const {
   useSetUser,
   useSetEmail,
   useToken,
-  useRefresh,
+  useReady,
   useSetToken,
   useAuthorities,
   useSetReset,
-  useSetRefreshToken,
   useSetAuthorities,
 
 } = createSelectorHooks(baseReducer) as typeof baseReducer &

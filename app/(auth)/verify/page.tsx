@@ -10,6 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { LoadingDialog } from "@/components/ui/loading-dialog";
 import useMutate from "@/hooks/useMutate";
+import { useMutation } from "@tanstack/react-query";
+import { signIn } from "@/lib/session/client";
 import { ApiResponseError } from "@/interfaces/axios";
 import { baseReducer } from "@/store";
 import Image from "next/image";
@@ -31,8 +33,8 @@ interface Payload {
   verification_code: string;
 }
 export default function VerificationPage() {
-  const { setUser, setToken, email, setEmail, setRefreshToken } =
-    baseReducer.getState();
+  // Read once: it is cleared as soon as the session starts
+  const [{ email }] = useState(() => baseReducer.getState());
   const [code, setCode] = useState(["", "", "", "","",""]);
   const [showSuccess, setShowSuccess] = useState(false);
   const [countdown, setCountdown] = useState(90); // 1min 30sec in seconds
@@ -40,14 +42,18 @@ export default function VerificationPage() {
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const router = useRouter();
 
-  const { mutateAsync, isPending } = useMutate<Response, Payload>({
-    type: "post",
-    url: "auth/verify-email/",
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (payload: Payload) => signIn("verify-email", payload),
   });
   const resendMutation = useMutate<Response, { email: string }>({
     type: "post",
     url: "auth/resend-verification/",
   });
+
+  // The email is only held in memory, so a reload has to start again
+  useEffect(() => {
+    if (!email) router.replace("/login");
+  }, [email, router]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -117,14 +123,12 @@ export default function VerificationPage() {
 
     try {
       // Simulate API call
-      const response = await mutateAsync({
+      const { started } = await mutateAsync({
         email: `${email}`,
         verification_code: verificationCode,
       });
-      setToken(response?.data?.data?.access_token);
-      setRefreshToken(response?.data?.data?.refresh_token);
-      setUser(response?.data?.data?.user);
-      setShowSuccess(true);
+      if (started) setShowSuccess(true);
+      else router.push("/login");
     } catch (error) {
       const err = error as ApiResponseError;
       console.log(error);
@@ -221,7 +225,6 @@ export default function VerificationPage() {
           </DialogHeader>
           <Button
             onClick={() => {
-              setEmail("");
               router.push("/dashboard");
             }}
             className="w-full   text-white"

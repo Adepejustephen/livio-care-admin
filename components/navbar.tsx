@@ -2,10 +2,10 @@
 
 import { useUser } from "@/store";
 import { Input } from "./ui/input";
-import { Bell, Search, MapPin, Menu } from "lucide-react";
+import { Bell, Search, Menu } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { Avatar, AvatarImage } from "./ui/avatar";
-import { removeInitialsFromName } from "@/lib/utils";
+import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { getInitials } from "@/lib/utils";
 import { useState } from "react";
 import NotificationsPanel from "@/components/notifications/notificationsPanel";
 import { useUnreadCount } from "@/hooks/useNotifications";
@@ -63,23 +63,16 @@ export default function Navbar() {
         <div className="flex items-center gap-2 md:gap-4 ml-auto">
           <div className="flex items-center gap-2">
             <Avatar className="w-8 h-8 rounded-full border-2 border-primary">
-              <AvatarImage
-                src={
-                  user?.profile_picture ??
-                  `https://avatar.iran.liara.run/username?username=${removeInitialsFromName(
-                    `${user?.first_name ?? ""} ${user?.last_name ?? ""}`
-                  )}`
-                }
-              />
+              <AvatarImage src={user?.profile_picture ?? undefined} alt="" />
+              <AvatarFallback className="text-xs font-medium text-primary">
+                {getInitials(user?.first_name, user?.last_name)}
+              </AvatarFallback>
             </Avatar>
             <div className="hidden md:flex flex-col">
               <span className="text-sm font-semibold text-[#1A1A1A]">
-                {user?.role} {user?.first_name}
+                {[user?.first_name, user?.last_name].filter(Boolean).join(" ")}
               </span>
-              <div className="flex items-center gap-1 text-xs text-[#666666]">
-                <MapPin className="w-3 h-3" />
-                <span>Ontario, Cananda</span>
-              </div>
+              <span className="text-xs text-[#666666]">{user?.role}</span>
             </div>
           </div>
 

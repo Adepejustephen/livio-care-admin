@@ -5,7 +5,11 @@ import  Sidebar  from "@/components/sidebar";
 import Navbar from "@/components/navbar";
 import { useRouter} from "next/navigation";
 import { useAuthenticated } from "@/hooks/useAuthentication";
-import { useEffect, useState } from "react";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
+import { useLogout } from "@/hooks/useLogout";
+import { Button } from "@/components/ui/button";
+import { useReady } from "@/store";
+import { useEffect } from "react";
 
 
 export default function AppLayout({
@@ -13,26 +17,39 @@ export default function AppLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [mounted, setMounted] = useState(false);
+  const ready = useReady();
   const router = useRouter();
   const isAuth = useAuthenticated();
 
-  // The stored session is only readable in the browser, so the first render
-  // always looks signed out. Decide after mounting.
-  useEffect(() => setMounted(true), []);
-
   useEffect(() => {
-    if (mounted && !isAuth) router.replace("/login");
-  }, [mounted, isAuth, router]);
+    // Decide only once the session cookie has been checked
+    if (ready && !isAuth) router.replace("/login");
+  }, [ready, isAuth, router]);
+
+  const { isChecking, isDenied } = useAdminAccess(isAuth);
+  const logout = useLogout();
 
   // Never render pages without a session, or they would send tokenless requests
-  if (!mounted || !isAuth) {
+  if (!isAuth || isChecking) {
     return (
       <div className="h-screen flex items-center justify-center">
         <div className="flex space-x-2">
           <div className="w-6 h-6 rounded-full bg-primary animate-[moveRight_1s_infinite_0ms] relative" />
           <div className="w-6 h-6 rounded-full bg-primary/40 animate-[moveLeft_1s_infinite_0ms] relative" />
         </div>
+      </div>
+    );
+  }
+
+  if (isDenied) {
+    return (
+      <div className="h-screen flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="text-xl font-semibold">You don&apos;t have access to this dashboard</h1>
+        <p className="text-sm text-[#666666] max-w-sm">
+          It is only for Livio Care platform administrators. Agency accounts should sign in to the
+          agency portal.
+        </p>
+        <Button onClick={logout}>Log out</Button>
       </div>
     );
   }

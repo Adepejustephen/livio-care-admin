@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import GeneralSettingsPage from "./general";
 import AccountSettingsPage from "./account";
 import SecurityPage from "./security";
-import SubscriptionsPage from "./subscriptions";
+// import SubscriptionsPage from "./subscriptions";
 
 const tabs = [
   {
@@ -22,11 +22,11 @@ const tabs = [
   },
   { value: "security", label: "Security", component: SecurityPage },
 
-  {
-    value: "subscriptions",
-    label: "Manage Subscriptions",
-    component: SubscriptionsPage,
-  },
+  // {
+  //   value: "subscriptions",
+  //   label: "Manage Subscriptions",
+  //   component: SubscriptionsPage,
+  // },
 ];
 
 function SettingsContent() {

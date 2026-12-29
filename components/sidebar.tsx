@@ -13,7 +13,7 @@ import {
   LogOut,
 } from "lucide-react";
 // import { IoReceiptOutline } from "react-icons/io5";
-import { useSetReset } from "@/store";
+import { useLogout } from "@/hooks/useLogout";
 
 
 const menuItems = [
@@ -31,7 +31,7 @@ interface SidebarProps {
 
 export default function Sidebar({ className, onClose }: SidebarProps) {
   const pathname = usePathname();
-  const reset = useSetReset();
+  const logout = useLogout();
   // const [isHRExpanded, setIsHRExpanded] = useState(true);
   
   // const isHRActive = humanResourcesItems.some(item => pathname === item.href);
@@ -71,7 +71,7 @@ export default function Sidebar({ className, onClose }: SidebarProps) {
 
         <button
           className="mt-8 flex cursor-pointer items-center gap-2 mx-2 px-3 py-2 rounded-lg text-[#FF6467] hover:bg-[#FF646730] hover:text-[#FF6467] transition-colors"
-          onClick={reset}
+          onClick={logout}
         >
           <LogOut className="w-4 h-4" />
           <span className="text-sm">Logout</span>

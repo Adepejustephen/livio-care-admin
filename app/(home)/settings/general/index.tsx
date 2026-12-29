@@ -1,12 +1,13 @@
 "use client";
 
-import { useState} from "react";
+import { useEffect, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import useCustomQuery from "@/hooks/useCustomQuery";
+import { unwrap } from "@/lib/unwrap";
 import useMutate from "@/hooks/useMutate";
 import { ApiResponseError } from "@/interfaces/axios";
 
@@ -21,27 +22,42 @@ interface GeneralSettings {
   allow_system_notifications: boolean;
 }
 
+const DEFAULT_SETTINGS: GeneralSettings = {
+  language: "en",
+  theme: "light",
+  timezone: "UTC",
+  currency: "GBP",
+  date_format: "MM/DD/YYYY",
+  time_format: "12h",
+  log_download_format: "csv",
+  allow_system_notifications: true,
+};
+
 export default function GeneralSettingsPage() {
   const queryClient = useQueryClient();
-  const { data: settingsData, isPending } = useCustomQuery<GeneralSettings>(
+  const { data, isPending, isError } = useCustomQuery<GeneralSettings>(
     { url: "auth/settings/general/" },
     {
       queryKey: ["general-settings"],
+      // A background refetch would overwrite unsaved changes
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     }
   );
-  
-  const [settings, setSettings] = useState<GeneralSettings>({
-    language: settingsData?.language ?? "en",
-    theme: settingsData?.theme ?? "light",
-    timezone: settingsData?.timezone ?? "UTC",
-    currency: settingsData?.currency ?? "GBP",
-    date_format: settingsData?.date_format ?? "MM/DD/YYYY",
-    time_format: settingsData?.time_format ?? "12h",
-    log_download_format: settingsData?.log_download_format ?? "csv",
-    allow_system_notifications: settingsData?.allow_system_notifications ?? true,
-  });
+  const settingsData = unwrap(data);
 
-  const [originalSettings, setOriginalSettings] = useState<GeneralSettings>(settings);
+  const [settings, setSettings] = useState<GeneralSettings>(DEFAULT_SETTINGS);
+  const [originalSettings, setOriginalSettings] = useState<GeneralSettings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    if (!settingsData) return;
+    const saved = { ...DEFAULT_SETTINGS };
+    (Object.keys(saved) as Array<keyof GeneralSettings>).forEach((key) => {
+      if (settingsData[key] != null) Object.assign(saved, { [key]: settingsData[key] });
+    });
+    setSettings(saved);
+    setOriginalSettings(saved);
+  }, [settingsData]);
 
   // Update settings using useMutate
   const { mutateAsync: updateSettings, isPending: isSaving } = useMutate<
@@ -109,6 +125,15 @@ const getChangedFields = () => {
           ))}
         </div>
       </div>
+    );
+  }
+
+  // Saving over settings we could not read would replace them with defaults
+  if (isError || !settingsData) {
+    return (
+      <p className="py-12 text-center text-sm text-gray-500">
+        Could not load your general settings. Please try again later.
+      </p>
     );
   }
 
