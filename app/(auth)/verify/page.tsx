@@ -199,7 +199,7 @@ export default function VerificationPage() {
           <Button
             onClick={handleSubmit}
             disabled={isPending || code.length < 4}
-            isLoading={isPending}
+            isLoading={isPending} loadingText="Verifying..."
             className="w-full h-[52px]  text-white text-sm font-medium rounded-lg"
           >
             Submit

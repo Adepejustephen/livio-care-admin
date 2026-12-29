@@ -61,8 +61,6 @@ export default function LoginPage() {
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    // Handle login logic here
-    router.push("/dashboard");
     try {
       const response = await mutateAsync(values);
 
@@ -71,8 +69,9 @@ export default function LoginPage() {
         router.push("/two-auth");
       } else {
         setUser(response?.data?.data?.user);
-        setToken(response?.data?.data?.access_token);
         setRefreshToken(response?.data?.data?.refresh_token);
+        setToken(response?.data?.data?.access_token);
+        router.push("/dashboard");
       }
       
     } catch (error) {
@@ -175,7 +174,7 @@ export default function LoginPage() {
               </div>
               </div>
               <Button
-                isLoading={isPending}
+                isLoading={isPending} loadingText="Signing in..."
                 type="submit"
                 className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
               >

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/ui/loading-text";
 import { AuthIllustration } from "@/components/auth/auth-illustration";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,12 +19,12 @@ import { IoEyeSharp } from "react-icons/io5";
 import { HiOutlineEyeSlash } from "react-icons/hi2";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import useMutate from "@/hooks/useMutate";
-import { ApiResponseError } from "@/interfaces/axios";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { noAuthGetRequest, noAuthPostRequest } from "@/api/axiosIntance";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { baseReducer } from "@/store";
-import useCustomQuery from "@/hooks/useCustomQuery";
 
 const formSchema = z.object({
   password: z
@@ -77,14 +78,15 @@ export default function AcceptInvitePage() {
   const token = (params.token as string) || "";
   
   // ✅ Fetch invitation data
-  const { data: inviteResponse, isLoading } = useCustomQuery<Invite>(
-    { url: token ? `super-admin/public/invitation/${token}/` : "" },
-    {
-      queryKey: ["accept-invite", token],
-      enabled: !!token,
-    }
-  );
-  const invite = inviteResponse;
+  const { data: inviteResponse, isLoading, isError } = useQuery({
+    queryKey: ["accept-invite", token],
+    queryFn: () => noAuthGetRequest(`super-admin/public/invitation/${encodeURIComponent(token)}/`),
+    enabled: !!token,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const invite: Invite | undefined = inviteResponse?.data?.data ?? inviteResponse?.data;
+  const [signedIn, setSignedIn] = useState(false);
   
   const { setUser, setToken, setRefreshToken } = baseReducer.getState();
   
@@ -96,9 +98,9 @@ export default function AcceptInvitePage() {
     },
   });
   
-  const { mutateAsync, isPending } = useMutate<Response, Payload>({
-    type: "post",
-    url: "super-admin/invitations/accept-invitation/",
+  const { mutateAsync, isPending } = useMutation({
+    mutationFn: (payload: Payload) =>
+      noAuthPostRequest("super-admin/invitations/accept-invitation/", payload),
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
@@ -107,14 +109,19 @@ export default function AcceptInvitePage() {
         token: String(token),
         password: values.password,
       });
-      setUser(response?.data?.data?.user);
-      setToken(response?.data?.data?.access_token);
-      setRefreshToken(response?.data?.data?.refresh_token);
+      // The response body is undocumented: sign in if it carries a session,
+      // otherwise send the new member to the login page.
+      const session = (response?.data as Partial<Response>)?.data;
+      if (session?.access_token && session.user) {
+        setUser(session.user);
+        setToken(session.access_token);
+        setRefreshToken(session.refresh_token);
+        setSignedIn(true);
+      }
 
       setOpenSuccess(true);
     } catch (error) {
-      const err = error as ApiResponseError;
-      toast.error(err?.response?.data?.message || "Login failed");
+      toast.error(getApiErrorMessage(error, "Failed to accept invitation"));
     }
   };
 
@@ -122,7 +129,19 @@ export default function AcceptInvitePage() {
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <p>Loading invitation...</p>
+        <LoadingText>Loading invitation...</LoadingText>
+      </div>
+    );
+  }
+
+  if (isError || !invite) {
+    return (
+      <div className="flex h-screen flex-col items-center justify-center gap-4 text-center">
+        <h1 className="text-xl font-semibold">This invitation is not available</h1>
+        <p className="text-sm text-[#666666]">
+          It may have expired or been cancelled. Ask an administrator for a new one.
+        </p>
+        <Button onClick={() => router.push("/login")}>Go to Login</Button>
       </div>
     );
   }
@@ -264,7 +283,7 @@ export default function AcceptInvitePage() {
               </div>
               
               <Button
-                isLoading={isPending}
+                isLoading={isPending} loadingText="Accepting..."
                 type="submit"
                 className="w-full h-[52px] text-white text-sm font-medium rounded-lg mt-2"
               >
@@ -303,9 +322,9 @@ export default function AcceptInvitePage() {
 
             <Button
               className="mt-2 w-full h-12 bg-primary text-white font-medium rounded-lg"
-              onClick={() => router.push("/dashboard")}
+              onClick={() => router.push(signedIn ? "/dashboard" : "/login")}
             >
-              Go to Dashboard
+              {signedIn ? "Go to Dashboard" : "Go to Login"}
             </Button>
           </div>
         </DialogContent>

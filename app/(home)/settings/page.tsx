@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/ui/loading-text";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
@@ -69,7 +70,7 @@ function SettingsContent() {
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<LoadingText className="p-6" />}>
       <SettingsContent />
     </Suspense>
   );

@@ -27,6 +27,8 @@ interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   pageCount?: number;
+  /** Zero-based page, for server-side pagination. */
+  pageIndex?: number;
   onPaginationChange?: (pageIndex: number, pageSize: number) => void;
   isLoading?: boolean;
 }
@@ -65,6 +67,7 @@ export function DataTable<TData, TValue>({
   columns,
   data,
   pageCount,
+  pageIndex,
   onPaginationChange,
   isLoading = false,
 }: DataTableProps<TData, TValue>) {
@@ -93,6 +96,9 @@ export function DataTable<TData, TValue>({
       sorting,
       columnFilters,
       rowSelection,
+      ...(pageIndex !== undefined && {
+        pagination: { pageIndex, pageSize: 10 },
+      }),
     },
   });
 

@@ -188,7 +188,7 @@ export default function ResetPasswordPage() {
                 />
               </div>
               <Button
-                isLoading={isPending}
+                isLoading={isPending} loadingText="Resetting..."
                 type="submit"
                 className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
               >

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/ui/loading-text";
 import React, { useState } from "react";
 import { CustomSideDialog } from "@/components/ui/custom-side-dialog";
 import { Label } from "@/components/ui/label";
@@ -9,29 +10,26 @@ import { Button } from "@/components/ui/button";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
 import { toast } from "sonner";
-import { ApiResponseError } from "@/interfaces/axios";
+import { useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage } from "@/lib/apiError";
+import type { Paginated, Role } from "@/interfaces/super-admin";
 
 interface SendInviteProps {
   add: boolean;
   setAdd: (open: boolean) => void;
 }
 
-interface RoleOption { id: string; name: string; }
-
 export default function SendInvite({ add, setAdd }: SendInviteProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<string>("");
 
-  const { data: rolesRes, isPending: loadingRoles } = useCustomQuery<RoleOption[]>(
-    { url: "super-admin/roles/" },
-    { queryKey: ["invite-list"] }
+  const queryClient = useQueryClient();
+  const { data: rolesRes, isPending: loadingRoles } = useCustomQuery<Paginated<Role>>(
+    { url: "super-admin/roles/", config: { params: { page_size: 100 } } },
+    { queryKey: ["roles", "options"] }
   );
-  const roles: RoleOption[] = (Array.isArray(rolesRes)
-    ? ((rolesRes))
-    : Array.isArray(rolesRes)
-    ? (rolesRes)
-    : []) as RoleOption[];
+  const roles = rolesRes?.results ?? [];
 
   const { mutateAsync: sendInvite, isPending: sending } = useMutate<unknown, {
     first_name: string;
@@ -45,20 +43,20 @@ export default function SendInvite({ add, setAdd }: SendInviteProps) {
     const first_name = parts[0] ?? "";
     const last_name = parts.slice(1).join(" ");
 
-    if (!first_name || !email || !role) {
-      toast.error("Please fill name, email and role");
+    if (!first_name || !last_name || !email.trim() || !role) {
+      toast.error("Please enter a first and last name, email and role");
       return;
     }
     try {
-      await sendInvite({ first_name, last_name, email, role });
-      toast.success( "Invite sent successfully");
+      await sendInvite({ first_name, last_name, email: email.trim(), role });
+      toast.success("Invite sent successfully");
+      queryClient.invalidateQueries({ queryKey: ["invitations"] });
       setAdd(false);
       setName("");
       setEmail("");
       setRole("");
     } catch (err) {
-      const error = err as ApiResponseError;
-      toast.error(error?.response?.data?.message ?? "Failed to send invite");
+      toast.error(getApiErrorMessage(err, "Failed to send invite"));
     }
   };
 
@@ -95,7 +93,7 @@ export default function SendInvite({ add, setAdd }: SendInviteProps) {
           <Label className="text-[#1A1A1A]">Role</Label>
           <Select value={role} onValueChange={setRole}>
             <SelectTrigger className="h-10 bg-white border-[#E5E7EB] rounded-lg">
-              <SelectValue placeholder={loadingRoles ? "Loading roles..." : "Select role"} />
+              <SelectValue placeholder={loadingRoles ? <LoadingText size={14}>Loading roles...</LoadingText> : "Select role"} />
             </SelectTrigger>
             <SelectContent>
               {roles.map((r) => (
@@ -114,7 +112,7 @@ export default function SendInvite({ add, setAdd }: SendInviteProps) {
         >
           Cancel
         </Button>
-        <Button className="bg-primary text-white" onClick={handleSend} disabled={sending}>
+        <Button className="bg-primary text-white" onClick={handleSend} isLoading={sending} loadingText="Sending...">
           Send
         </Button>
       </div>

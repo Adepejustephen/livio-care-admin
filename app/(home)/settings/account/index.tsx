@@ -229,7 +229,8 @@ export default function AccountSettingsPage() {
           </div>
           <div className="sm:ml-auto space-x-2">
             <Button
-              disabled={uploadingAvatar}
+              isLoading={uploadingAvatar}
+              loadingText="Uploading..."
               variant="outline"
               size="sm"
               onClick={handleClickUpload}
@@ -292,6 +293,7 @@ export default function AccountSettingsPage() {
           <Button
             onClick={handleSavePersonal}
             isLoading={uploadingAvatar || updatingUser}
+            loadingText={uploadingAvatar ? "Uploading..." : "Updating..."}
             disabled={updatingUser || loadingUser}
             className="bg-purple-100 text-primary hover:bg-purple-200"
           >
@@ -354,6 +356,7 @@ export default function AccountSettingsPage() {
             onClick={handleSaveOrganization}
             disabled={updatingAgency || loadingAgency}
             isLoading={updatingAgency}
+            loadingText="Updating..."
             className="bg-purple-100 text-primary hover:bg-purple-200"
           >
             Update Agency

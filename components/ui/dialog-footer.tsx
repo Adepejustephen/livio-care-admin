@@ -46,6 +46,7 @@ export function DialogFooter({
           type={currentStep === totalSteps ? "submit" : "button"}
           className="w-full font-normal text-sm"
           isLoading={isLoading}
+          loadingText="Submitting..."
           onClick={currentStep === totalSteps ? onSubmit : onNext}
           disabled={isNextDisabled || isLoading}
         >

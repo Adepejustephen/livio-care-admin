@@ -3,13 +3,14 @@ import React, { useState, useEffect } from "react";
 import { CustomSideDialog } from "@/components/ui/custom-side-dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
 import { toast } from "sonner";
-import { ApiResponseError } from "@/interfaces/axios";
-// import { AxiosError } from "axios";
+import { getApiErrorMessage } from "@/lib/apiError";
+import type { Priviledge, Role, RolePayload } from "@/interfaces/super-admin";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface EditRoleProps {
@@ -18,56 +19,52 @@ interface EditRoleProps {
   roleId: string;
 }
 
-interface Priviledges {
-  id: string;
-  name: string;
-  description: string;
-}
-interface Role {
-  id: string;
-  name: string;
-  description: string;
-  priviledge_ids: string[];
-}
-
 export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
   const [roleName, setRoleName] = useState("");
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
-  const { data } = useCustomQuery(
+  const { data } = useCustomQuery<Priviledge[]>(
     {
       url: "super-admin/priviledges/",
     },
     { queryKey: ["priviledges"] }
   );
-  const { data: roleData } = useCustomQuery<Role>(
+  const { data: role, isLoading: loadingRole, isError } = useCustomQuery<Role>(
     {
       url: `super-admin/roles/${roleId}/`,
     },
-    { queryKey: ["roles", roleId] }
+    {
+      queryKey: ["roles", "details", roleId],
+      // A background refetch would overwrite what the user is typing
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    }
   );
+
   useEffect(() => {
-    const raw = roleData;
-    const role = raw as Role;
-    const ids = Array.isArray(role?.priviledge_ids)
-      ? role.priviledge_ids.map((x) => String(x))
-      : [];
-    setSelected(ids.reduce((acc: Record<string, boolean>, id: string) => { acc[id] = true; return acc; }, {}));
-    setRoleName(role?.name ?? "");
-    setDescription(role?.description ?? "");
-  }, [roleData]);
-  
- const { mutateAsync, isPending:isCreating } = useMutate<unknown, {
-    name: string;
-    description: string;
-    priviledge_ids: string[];
-  }>({
+    if (!role) return;
+    setSelected(
+      Object.fromEntries((role.priviledges ?? []).map((p) => [p.id, true]))
+    );
+    setRoleName(role.name ?? "");
+    setDescription(role.description ?? "");
+  }, [role]);
+
+  // A role can hold privileges missing from the assignable list. Keep them
+  // visible so saving never changes them silently.
+  const options = [
+    ...(Array.isArray(data) ? data : []),
+    ...(role?.priviledges ?? []).filter(
+      (p) => !(Array.isArray(data) ? data : []).some((d) => d.id === p.id)
+    ),
+  ];
+
+  const { mutateAsync, isPending: isSaving } = useMutate<unknown, RolePayload>({
     type: "patch",
     url: `super-admin/roles/${roleId}/edit/`,
-  },
+  });
 
-);
   const togglePerm = (permId: string) => {
     setSelected((prev) => ({
       ...prev,
@@ -80,27 +77,22 @@ export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
   const queryClient = useQueryClient();
 
   const handleSave = async () => {
-    const priviledge_ids = Object.keys(selected).filter((key) => selected[key]);
-
-    const payload = {
-      name: roleName,
-      description,
-      priviledge_ids,
-    };
-    
+    if (!roleName.trim()) {
+      toast.error("Please enter a role name");
+      return;
+    }
     try {
-      const resp = await mutateAsync(payload);
-      if (resp) {
-        toast.success(`Role updated.`);
-        setSelected(priviledge_ids.reduce((acc: Record<string, boolean>, id: string) => { acc[id] = true; return acc; }, {}));
-        setDescription(description);
-        queryClient.invalidateQueries({ queryKey: ["roles", roleId] });
-        queryClient.invalidateQueries({ queryKey: ["priviledges"] });
-        setEdit(false);
-      }
+      await mutateAsync({
+        name: roleName.trim(),
+        description,
+        priviledge_ids: Object.keys(selected).filter((key) => selected[key]),
+      });
+      toast.success("Role updated.");
+      queryClient.invalidateQueries({ queryKey: ["roles"] });
+      queryClient.invalidateQueries({ queryKey: ["members"] });
+      setEdit(false);
     } catch (error) {
-      const err = error as ApiResponseError;
-      toast.error(err?.response?.data?.message || "Failed to update role");
+      toast.error(getApiErrorMessage(error, "Failed to update role"));
     }
   };
 
@@ -111,6 +103,9 @@ export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
       onOpenChange={() => setEdit(false)} 
       className="w-[500px]"
     >
+      {isError && (
+        <p className="text-sm text-red-500">Could not load this role.</p>
+      )}
       <div className="space-y-6">
         {/* Role Info */}
         <div className="bg-[#F4F4F4] rounded-xl p-6 space-y-6">
@@ -119,18 +114,19 @@ export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
             <Input
               placeholder="Enter role name"
               value={roleName}
-              disabled
+              onChange={(e) => setRoleName(e.target.value)}
               className="h-10 bg-white border-[#E5E7EB] rounded-lg"
             />
           </div>
 
           <div className="space-y-2">
             <Label className="text-[#1A1A1A]">Description</Label>
-            <Input
+            <Textarea
+              rows={4}
               placeholder="Describe this role"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="h-10 bg-white border-[#E5E7EB] rounded-lg"
+              className="min-h-24 bg-white border-[#E5E7EB] rounded-lg"
             />
           </div>
         </div>
@@ -142,7 +138,7 @@ export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
           </div>
 
           <div className="space-y-3">
-            {Array.isArray(data) && data.map((perm: Priviledges) => (
+            {options.map((perm) => (
               <div
                 key={perm.id}
                 className="flex items-center justify-between gap-4"
@@ -172,7 +168,7 @@ export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
           Cancel
         </Button>
 
-        <Button className="bg-primary text-white" onClick={handleSave} isLoading={isCreating}>
+        <Button className="bg-primary text-white" onClick={handleSave} isLoading={isSaving || loadingRole} loadingText={isSaving ? "Saving..." : "Loading..."} disabled={!role}>
           Save
         </Button>
       </div>

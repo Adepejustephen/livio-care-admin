@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -26,27 +27,15 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { ApiResponseError } from "@/interfaces/axios";
+import useCustomQuery from "@/hooks/useCustomQuery";
+import { getApiErrorMessage } from "@/lib/apiError";
+import type { Plan } from "@/interfaces/super-admin";
 import { useQueryClient } from "@tanstack/react-query";
-
-interface Feature {
-  feature_name: string;
-  feature_value: string;
-}
-
-export interface Plan {
-  id: string;
-  name: string;
-  price: number;
-  billing_interval: string;
-  description: string;
-  features: Feature[];
-}
 
 interface EditSubscriptionProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  plan?: any; // Using any temporarily to handle adapter mismatch from parent
+  plan: Plan | null;
 }
 
 const featureSchema = z.object({
@@ -84,41 +73,32 @@ export function EditSubscription({ open, onOpenChange, plan }: EditSubscriptionP
     name: "features",
   });
 
-  // Effect to populate form when plan changes
-  useEffect(() => {
-    if (plan && open) {
-      // Check if plan features are strings (from adapter) or objects (real data)
-      let formattedFeatures = [];
-      if (plan.features && plan.features.length > 0) {
-        if (typeof plan.features[0] === 'string') {
-          // Parse string features "name: value"
-          formattedFeatures = plan.features.map((f: string) => {
-            const [name, value] = f.split(": ");
-            return { feature_name: name || "", feature_value: value || "" };
-          });
-        } else {
-          // Already objects
-          formattedFeatures = plan.features;
-        }
-      } else {
-        formattedFeatures = [{ feature_name: "", feature_value: "" }];
-      }
-
-      const priceValue = typeof plan.price === 'string' 
-        ? parseFloat(plan.price.replace(/[^0-9.]/g, "")) 
-        : plan.price;
-
-      const interval = plan.period?.includes("year") ? "yearly" : (plan.billing_interval || "monthly");
-
-      form.reset({
-        name: plan.name || "",
-        description: plan.description || "",
-        price: priceValue || 0,
-        billing_interval: interval,
-        features: formattedFeatures,
-      });
+  const { data: details, isLoading, isError } = useCustomQuery<Plan>(
+    { url: `billing/plans/${plan?.id}/` },
+    {
+      queryKey: ["billing/plans/", "details", plan?.id],
+      enabled: open && !!plan,
+      // A background refetch would overwrite what the user is typing
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
     }
-  }, [plan, open, form]);
+  );
+
+  useEffect(() => {
+    if (!details || !open) return;
+    form.reset({
+      name: details.name,
+      description: details.description ?? "",
+      price: Number(details.price),
+      billing_interval: details.billing_interval === "yearly" ? "yearly" : "monthly",
+      features: details.features.length
+        ? details.features.map(({ feature_name, feature_value }) => ({
+            feature_name,
+            feature_value,
+          }))
+        : [{ feature_name: "", feature_value: "" }],
+    });
+  }, [details, open, form]);
 
   const { mutateAsync, isPending } = useMutate<unknown, SubscriptionFormValues>({
     type: "patch",
@@ -132,10 +112,7 @@ export function EditSubscription({ open, onOpenChange, plan }: EditSubscriptionP
       queryClient.invalidateQueries({ queryKey: ["billing/plans/"] }); // Refresh list
       onOpenChange(false);
     } catch (error) {
-      const err = error as ApiResponseError;
-      toast.error(
-        err.response?.data?.message || "Failed to update plan. Please try again."
-      );
+      toast.error(getApiErrorMessage(error, "Failed to update plan. Please try again."));
     }
   };
 
@@ -146,6 +123,9 @@ export function EditSubscription({ open, onOpenChange, plan }: EditSubscriptionP
       title="Edit Plan"
       className="h-full w-[600px]"
     >
+      {isError && (
+        <p className="text-sm text-red-500">Could not load this plan.</p>
+      )}
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
           <FormField
@@ -169,7 +149,7 @@ export function EditSubscription({ open, onOpenChange, plan }: EditSubscriptionP
               <FormItem>
                 <FormLabel>Description</FormLabel>
                 <FormControl>
-                  <Input placeholder="Enter plan description" {...field} />
+                  <Textarea rows={4} placeholder="Enter plan description" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -184,7 +164,7 @@ export function EditSubscription({ open, onOpenChange, plan }: EditSubscriptionP
                 <FormItem>
                   <FormLabel>Price</FormLabel>
                   <FormControl>
-                    <Input placeholder="0.00" type="number" {...field} />
+                    <Input placeholder="0.00" type="number" step="0.01" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -285,9 +265,11 @@ export function EditSubscription({ open, onOpenChange, plan }: EditSubscriptionP
             <Button 
               type="submit" 
               className="bg-[#590054] hover:bg-[#590054]/90 text-white"
-              disabled={isPending}
+              isLoading={isPending || isLoading}
+              loadingText={isPending ? "Saving..." : "Loading..."}
+              disabled={!details}
             >
-              {isPending ? "Saving..." : "Save Plan"}
+              Save Plan
             </Button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+import { LoadingText } from "@/components/ui/loading-text";
 import React from 'react'
   import {
   Table,
@@ -17,20 +18,9 @@ import {  MoreVertical, Eye, Pencil, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Pagination } from '../ui/pagination';
 
-interface RolePermission {
-  id: string;
-  name: string;
-  description: string;
-}
+import type { Role } from '@/interfaces/super-admin';
 
-interface Role {
-  id:string;
-  name: string;
-  description: string;
-  priviledges: RolePermission[];
-  no_of_members: number;
-}
-const RoleList = ({rolesData,openRoleView,openRoleEdit,openRoleDelete,totalPages,page,setPage}:{rolesData:Role[],openRoleView:(role:Role)=>void,openRoleEdit:(role:Role)=>void,openRoleDelete:(role:Role)=>void,totalPages:number,page:number,setPage:(page:number)=>void}) => {
+const RoleList = ({rolesData,isLoading,openRoleView,openRoleEdit,openRoleDelete,totalPages,page,setPage}:{rolesData:Role[],isLoading:boolean,openRoleView:(role:Role)=>void,openRoleEdit:(role:Role)=>void,openRoleDelete:(role:Role)=>void,totalPages:number,page:number,setPage:(page:number)=>void}) => {
  
   return (
     <div>
@@ -45,6 +35,13 @@ const RoleList = ({rolesData,openRoleView,openRoleEdit,openRoleDelete,totalPages
               </TableRow>
             </TableHeader>
             <TableBody>
+              {(isLoading || rolesData.length === 0) && (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={4} className="h-40 text-center text-sm text-gray-500">
+                    {isLoading ? <LoadingText>Loading roles...</LoadingText> : "No roles found."}
+                  </TableCell>
+                </TableRow>
+              )}
               {rolesData.map((role) => (
                 <TableRow key={role.id} className="border-b border-[#E5E7EB] hover:bg-[#FAFAFA]">
                   <TableCell>

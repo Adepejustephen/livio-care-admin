@@ -1,3 +1,4 @@
+import { LoadingText } from "@/components/ui/loading-text";
 import React from 'react'
   import {
   Table,
@@ -13,33 +14,29 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {  MoreVertical, Eye, Pencil, Trash2 } from "lucide-react";
+import {  MoreVertical, Eye, Send, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import Image from 'next/image';
+import { Pagination } from '../ui/pagination';
+import type { Invitation } from '@/interfaces/super-admin';
 
-
-
-interface Invite {
-    "id": string,
-    "email": string,
-    "first_name": string,
-    "last_name": string,
-    "full_name": string,
-    "role": string,
-    "role_name": string,
-    "invited_by": number,
-    "invited_by_name": string,
-    "status": string,
-    "expires_at": string,
-    "accepted_at": string,
-    "created_at": string,
-    "last_login": string
+interface InvitesListProps {
+  invites: Invitation[];
+  isLoading: boolean;
+  openView: (invite: Invitation) => void;
+  openSend: (invite: Invitation) => void;
+  openDelete: (invite: Invitation) => void;
+  totalPages: number;
+  page: number;
+  setPage: (page: number) => void;
 }
 
-const InvitesList = ({invites,openView,openSend,openDelete}:{invites:Invite[],openView:(role:Invite)=>void,openSend:(role:Invite)=>void,openDelete:(role:Invite)=>void,totalPages:number,page:number,setPage:(page:number)=>void}) => {
-    console.log(invites);
-    
- 
+const statusStyles: Record<string, string> = {
+  accepted: "bg-[#E8F8ED] text-[#21A249]",
+  expired: "bg-red-200 text-red-800",
+};
+
+const InvitesList = ({ invites, isLoading, openView, openSend, openDelete, totalPages, page, setPage }: InvitesListProps) => {
   return (
    <div className="px-6">
           <Table>
@@ -54,7 +51,13 @@ const InvitesList = ({invites,openView,openSend,openDelete}:{invites:Invite[],op
               </TableRow>
             </TableHeader>
             <TableBody>
-              {invites?.length > 0 ? invites.map((inv) => (
+              {isLoading ? (
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={6} className="h-40 text-center text-sm text-gray-500">
+                    <LoadingText>Loading invites...</LoadingText>
+                  </TableCell>
+                </TableRow>
+              ) : invites.length > 0 ? invites.map((inv) => (
                 <TableRow key={inv.id} className="border-b border-[#E5E7EB] hover:bg-[#FAFAFA]">
                   <TableCell className="text-[#1A1A1A] font-medium">{inv.full_name}</TableCell>
                   <TableCell className="text-[#666666]">{inv.email}</TableCell>
@@ -64,7 +67,7 @@ const InvitesList = ({invites,openView,openSend,openDelete}:{invites:Invite[],op
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="inline-flex px-3 py-1 rounded-full bg-[#FFF6E5] text-[#9C6B2D] text-xs font-medium">
+                    <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${statusStyles[inv.status?.toLowerCase()] ?? "bg-[#FFF6E5] text-[#9C6B2D]"}`}>
                       {inv.status}
                     </span>
                   </TableCell>
@@ -80,12 +83,16 @@ const InvitesList = ({invites,openView,openSend,openDelete}:{invites:Invite[],op
                         <DropdownMenuItem onClick={() => openView(inv)}>
                           <Eye className="w-4 h-4 mr-2" /> View
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openSend(inv)}>
-                          <Pencil className="w-4 h-4 mr-2" /> Resend Invite
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openDelete(inv)}>
-                          <Trash2 className="w-4 h-4 mr-2" /> Remove
-                        </DropdownMenuItem>
+                        {inv.status?.toLowerCase() !== "accepted" && (
+                          <>
+                            <DropdownMenuItem onClick={() => openSend(inv)}>
+                              <Send className="w-4 h-4 mr-2" /> Resend Invite
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openDelete(inv)}>
+                              <Trash2 className="w-4 h-4 mr-2" /> Cancel Invite
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -102,6 +109,9 @@ const InvitesList = ({invites,openView,openSend,openDelete}:{invites:Invite[],op
               )}
             </TableBody>
           </Table>
+          <div className="py-4">
+            <Pagination currentPage={page} totalPages={totalPages} onPageChange={setPage} />
+          </div>
         </div>
   )
 }

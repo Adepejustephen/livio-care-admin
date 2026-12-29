@@ -13,29 +13,20 @@ export default function AppLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [isLoading, setIsLoading] = useState(true);
+  const [mounted, setMounted] = useState(false);
   const router = useRouter();
- 
   const isAuth = useAuthenticated();
 
- 
+  // The stored session is only readable in the browser, so the first render
+  // always looks signed out. Decide after mounting.
+  useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    const checkAuth = async () => {
-      try {
-        // Only redirect to login if not authenticated and not on auth routes
-        if (!isAuth ) {
-          await router.push("/login");
-        }
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    checkAuth();
-  }, [isAuth, router]);
+    if (mounted && !isAuth) router.replace("/login");
+  }, [mounted, isAuth, router]);
 
-  // Show loading only for protected routes when checking auth
-  if (isLoading) {
+  // Never render pages without a session, or they would send tokenless requests
+  if (!mounted || !isAuth) {
     return (
       <div className="h-screen flex items-center justify-center">
         <div className="flex space-x-2">

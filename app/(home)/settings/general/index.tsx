@@ -253,7 +253,7 @@ const getChangedFields = () => {
           onClick={handleSaveSettings}
           disabled={!hasChanges || isSaving}
           className="min-w-[120px]"
-          isLoading={isSaving}
+          isLoading={isSaving} loadingText="Saving..."
         >
            Save Changes
         </Button>

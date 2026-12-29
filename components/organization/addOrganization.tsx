@@ -5,7 +5,6 @@ import { X } from 'lucide-react';
 import useMutate from "@/hooks/useMutate";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-// import { ApiResponseError } from "@/interfaces/axios";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -20,7 +19,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { AxiosError } from 'axios';
+import { getApiErrorMessage, getFieldErrors } from "@/lib/apiError";
 
 interface CustomSideDialogProps {
   title: string;
@@ -69,7 +68,7 @@ type OrganizationFormValues = z.infer<typeof organizationSchema>;
 export default function AddOrganization({addOpen, setAddOpen}: {addOpen: boolean, setAddOpen: (open: boolean) => void}) { 
   const queryClient = useQueryClient();
   
-  const { mutateAsync, isPending } = useMutate<OrganizationFormValues, OrganizationFormValues>({
+  const { mutateAsync, isPending } = useMutate<unknown, OrganizationFormValues>({
     type: "post",
     url: "super-admin/agencies/create/",
   });
@@ -93,31 +92,22 @@ export default function AddOrganization({addOpen, setAddOpen}: {addOpen: boolean
   const handleSubmit = async (data: OrganizationFormValues) => { 
     try {
       await mutateAsync(data);
-      toast.success("Organization added successfully");
+      toast.success("Organization added. A verification email was sent to the admin.");
       queryClient.invalidateQueries({ queryKey: ["agencies"] });
+      queryClient.invalidateQueries({ queryKey: ["agencies-analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       setAddOpen(false);
       form.reset();
     } catch (error) {
-      const err = error as AxiosError;
-      const responseData = err.response?.data;
-
-      if (responseData && typeof responseData === 'object') {
-        Object.entries(responseData).forEach(([key, value]) => {
-          const errorMessage = Array.isArray(value) ? value[0] : String(value);
-          
-          if (key === 'non_field_errors' || key === 'detail' || key === 'message') {
-            toast.error(errorMessage);
-          } else {
-            // Map server-side field errors to form fields
-            form.setError(key as keyof OrganizationFormValues, {
-              type: "server",
-              message: errorMessage,
-            });
-          }
-        });
-      } else {
-         toast.error("Failed to add organization");
+      const fieldErrors = Object.entries(getFieldErrors(error)).filter(
+        ([key]) => key in organizationSchema.shape
+      );
+      if (fieldErrors.length === 0) {
+        toast.error(getApiErrorMessage(error, "Failed to add organization"));
       }
+      fieldErrors.forEach(([key, message]) =>
+        form.setError(key as keyof OrganizationFormValues, { type: "server", message })
+      );
     }
   };
 
@@ -152,7 +142,7 @@ export default function AddOrganization({addOpen, setAddOpen}: {addOpen: boolean
                 <FormItem>
                   <FormLabel>Services</FormLabel>
                   <div className="space-y-2">
-                    {["residential", "domiciliary"].map((service) => (
+                    {["residential", "domiciliary", "live_in"].map((service) => (
                       <FormField
                         key={service}
                         control={form.control}
@@ -178,7 +168,7 @@ export default function AddOrganization({addOpen, setAddOpen}: {addOpen: boolean
                                 />
                               </FormControl>
                               <FormLabel className="font-normal capitalize">
-                                {service}
+                                {service.replace('_', ' ')}
                               </FormLabel>
                             </FormItem>
                           )
@@ -307,8 +297,8 @@ export default function AddOrganization({addOpen, setAddOpen}: {addOpen: boolean
               <Button type="button" variant="outline" onClick={() => setAddOpen(false)} className='bg-white text-primary hover:bg-gray-100 border-primary'>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending}> 
-                {isPending ? "Adding..." : "Add"} 
+              <Button type="submit" isLoading={isPending} loadingText="Adding...">
+                Add
               </Button>
             </div>
           </form>

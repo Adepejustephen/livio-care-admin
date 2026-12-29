@@ -350,7 +350,7 @@ export default function TeamsSettingsPage() {
                 <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={inviting} isLoading={inviting}>
+                <Button type="submit" disabled={inviting} isLoading={inviting} loadingText="Inviting...">
                   Invite
                 </Button>
               </div>

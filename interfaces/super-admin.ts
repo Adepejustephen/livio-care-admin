@@ -1,0 +1,138 @@
+// Types for the "Super Admin" folder of the Postman collection.
+// "priviledges" follows the API's own spelling.
+
+export interface Paginated<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface DashboardAnalytics {
+  total_agencies: number;
+  agencies_change: number;
+  total_active_agencies: number;
+  active_agencies_change: number;
+  total_caregivers: number;
+  total_active_caregivers: number;
+  total_revenue: number;
+  revenue_change_percentage: number;
+}
+
+export interface RevenueChartData {
+  months: string[];
+  revenue: number[];
+}
+
+export interface AgencyAnalytics {
+  total_agencies: number;
+  total_active_agencies: number;
+}
+
+export interface AgencySummary {
+  id: string;
+  agency_name: string;
+  primary_email: string;
+  plan_name: string;
+  status: string;
+  total_caregivers: number;
+  total_clients: number;
+  date_joined: string;
+  is_suspended?: boolean;
+}
+
+export interface AgencyDetails extends AgencySummary {
+  agency_type: string | string[] | null;
+  address: string | null;
+  last_login: string | null;
+  last_subscription_payment_date: string | null;
+}
+
+export interface UpdateAgencyPayload {
+  is_suspended?: boolean;
+  name?: string;
+  services_offered?: string[];
+  no_of_sites?: number;
+}
+
+export interface Priviledge {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description: string;
+  priviledges: Priviledge[];
+  no_of_members: number;
+}
+
+export interface RolePayload {
+  name: string;
+  description: string;
+  priviledge_ids: string[];
+}
+
+export interface Member {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  role: string;
+  role_name: string;
+  role_permissions: Priviledge[];
+  is_active: boolean;
+  last_login: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  role: string;
+  role_name: string;
+  invited_by: number;
+  invited_by_name: string;
+  status: string;
+  expires_at: string;
+  accepted_at: string | null;
+  created_at: string;
+}
+
+export interface PlanFeature {
+  id?: string;
+  feature_name: string;
+  feature_value: string;
+}
+
+export interface Plan {
+  id: string;
+  name: string;
+  price: string;
+  billing_interval: string;
+  description: string | null;
+  is_active: boolean;
+  features: PlanFeature[];
+}
+
+export interface Invoice {
+  id: string;
+  agency: string;
+  agency_name: string;
+  amount: string;
+  currency: string;
+  status: string;
+  date_issued: string | null;
+  due_date: string | null;
+  paid_at: string | null;
+  pdf_url: string | null;
+  hosted_invoice_url: string | null;
+  created_at: string;
+}

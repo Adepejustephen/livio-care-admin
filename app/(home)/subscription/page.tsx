@@ -1,91 +1,95 @@
 "use client";
 
+import { LoadingText } from "@/components/ui/loading-text";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Check, Plus, Loader2, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { CreateSubscription } from "@/components/subscription/createSubscription";
 import { EditSubscription } from "@/components/subscription/editSubscription";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ApiResponseError } from "@/interfaces/axios";
+import { useDebounce } from "@/hooks/useDebounce";
+import { getApiErrorMessage } from "@/lib/apiError";
+import { formatDate, formatMoney, getTotalPages, humanize } from "@/lib/superAdmin";
+import type { Invoice, Paginated, Plan } from "@/interfaces/super-admin";
+import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import Image from "next/image";
 
-interface Feature {
-  feature_name: string;
-  feature_value: string;
-}
+const ALL_STATUSES = "all";
 
-export interface Plan {
-  id: string;
-  name: string;
-  price: number;
-  billing_interval: string;
-  description: string;
-  features: Feature[];
-}
-interface PlansResponse {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: Plan[];
-}
+const featureText = (value?: string) => {
+  if (value === undefined || value === "" || value === "false") return "—";
+  return value === "true" ? "Included" : humanize(value);
+};
 
-interface Invoice {
-  id: string;
-  organization: string;
-  amount: string | number;
-  status: string;
-  created_at: string;
-  due_date: string;
-}
+const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : undefined);
 
-interface InvoicesResponse {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  result: Invoice[];
-}
-
-const comparisonData = [
-  { feature: "Caregiver", basic: "Up to 10", professional: "Up to 100", enterprise: "Unlimited" },
-  { feature: "Clients", basic: "Up to 50", professional: "Up to 200", enterprise: "Unlimited" },
-  { feature: "Support", basic: "Email", professional: "Priority", enterprise: "24/7 Phone" },
-  { feature: "API Access", basic: "----", professional: "----", enterprise: "----" },
-  { feature: "Custom Integrations", basic: "----", professional: "----", enterprise: "----" },
-];
-
-
+const invoiceStatusClass: Record<string, string> = {
+  paid: "bg-green-100 text-green-800",
+  unpaid: "bg-yellow-100 text-yellow-800",
+};
 
 export default function SubscriptionsPage() {
   const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
   const [isEditPlanOpen, setIsEditPlanOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<any>(null); // TODO: Update EditSubscription type
+  const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [activeTab, setActiveTab] = useState("plans");
   const [planToDelete, setPlanToDelete] = useState<Plan | null>(null);
 
   const queryClient = useQueryClient();
 
-  const { data: plansData, isLoading } = useCustomQuery<PlansResponse>({
-    url: "billing/plans/",
-  });
+  const [planPage, setPlanPage] = useState(1);
+  const [invoicePage, setInvoicePage] = useState(1);
+  const [invoiceAgency, setInvoiceAgency] = useState("");
+  const [invoiceStatus, setInvoiceStatus] = useState(ALL_STATUSES);
+  const agencyName = useDebounce(invoiceAgency.trim());
 
-  const { data: invoicesData, isLoading: isLoadingInvoices } = useCustomQuery<InvoicesResponse>({
-    url: "billing/invoices/",
-  });
+  const { data: plansData, isLoading, isError: plansError } = useCustomQuery<Paginated<Plan>>(
+    { url: "billing/plans/", config: { params: { page: planPage } } },
+    { queryKey: ["billing/plans/", "list", planPage] }
+  );
+  const plans = plansData?.results ?? [];
+  const planPages = getTotalPages(plansData, planPage);
+
+  // Every feature on any visible plan, for the comparison table
+  const featureNames = [
+    ...new Set(plans.flatMap((plan) => plan.features.map((f) => f.feature_name))),
+  ];
+
+  const {
+    data: invoicesData,
+    isLoading: isLoadingInvoices,
+    isError: invoicesError,
+  } = useCustomQuery<Paginated<Invoice>>(
+    {
+      url: "billing/invoices/",
+      config: {
+        params: {
+          agency_name: agencyName || undefined,
+          status: invoiceStatus === ALL_STATUSES ? undefined : invoiceStatus,
+          page: invoicePage,
+        },
+      },
+    },
+    {
+      queryKey: ["billing/invoices/", agencyName, invoiceStatus, invoicePage],
+      enabled: activeTab === "invoices",
+    }
+  );
+  const invoices = invoicesData?.results ?? [];
 
   const { mutateAsync: deletePlan, isPending: isDeleting } = useMutate({
     url: "billing/plans/:id/delete/",
@@ -93,14 +97,7 @@ export default function SubscriptionsPage() {
   });
 
   const handleEditPlan = (plan: Plan) => {
-    // Adapter for EditSubscription until it's updated
-    const adaptedPlan = {
-      ...plan,
-      price: `$ ${plan.price}`,
-      period: plan.billing_interval === "monthly" ? "/month" : "/year",
-      features: plan.features.map(f => `${f.feature_name}: ${f.feature_value}`)
-    };
-    setSelectedPlan(adaptedPlan);
+    setSelectedPlan(plan);
     setIsEditPlanOpen(true);
   };
 
@@ -113,10 +110,7 @@ export default function SubscriptionsPage() {
       queryClient.invalidateQueries({ queryKey: ["billing/plans/"] });
       setPlanToDelete(null);
     } catch (error) {
-      const err = error as ApiResponseError;
-      toast.error(
-        err.response?.data?.message || "Failed to delete plan. Please try again."
-      );
+      toast.error(getApiErrorMessage(error, "Failed to delete plan. Please try again."));
     }
   };
 
@@ -152,9 +146,13 @@ export default function SubscriptionsPage() {
         <TabsContent value="plans" className="space-y-12">
           {isLoading ? (
              <div className="flex justify-center items-center h-64">
-               <Loader2 className="w-8 h-8 animate-spin text-[#590054]" />
+               <LoadingText className="text-sm text-gray-500">Loading plans...</LoadingText>
              </div>
-          ) : !plansData?.results || plansData.results.length === 0 ? (
+          ) : plansError ? (
+            <p className="py-16 text-center text-sm text-red-500">
+              Could not load plans. Please try again.
+            </p>
+          ) : plans.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center border-2 border-dashed border-gray-200 rounded-xl bg-gray-50/50">
               <div className="bg-white p-4 rounded-full mb-4 shadow-sm border border-gray-100">
                 <Plus className="w-8 h-8 text-[#590054]" />
@@ -173,8 +171,8 @@ export default function SubscriptionsPage() {
             </div>
           ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {plansData?.results?.map((plan, index) => (
-              <Card key={plan.id || index} className="p-8 border border-gray-200 shadow-none rounded-[24px] flex flex-col items-center text-center relative">
+            {plans.map((plan) => (
+              <Card key={plan.id} className="p-8 border border-gray-200 shadow-none rounded-[24px] flex flex-col items-center text-center relative">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -183,22 +181,27 @@ export default function SubscriptionsPage() {
                 >
                   <Trash2 className="w-5 h-5" />
                 </Button>
-                <h3 className="text-lg font-bold text-gray-900 mb-2">{plan.name}</h3>
-                <div className="flex items-baseline mb-8">
-                  <span className="text-4xl font-bold text-[#590054]">$ {plan.price}</span>
+                <h3 className="text-lg font-bold text-gray-900 mb-2">{humanize(plan.name)}</h3>
+                <div className="flex items-baseline mb-4">
+                  <span className="text-4xl font-bold text-[#590054]">{formatMoney(plan.price)}</span>
                   <span className="text-gray-500 ml-1 text-sm">
                     {plan.billing_interval === "monthly" ? "/month" : "/year"}
                   </span>
                 </div>
+                {plan.description && (
+                  <p className="text-sm text-gray-500 whitespace-pre-line break-words w-full">
+                    {plan.description}
+                  </p>
+                )}
 
-                <ul className="space-y-4 w-full mb-8 text-left pl-4">
+                <ul className="space-y-4 w-full mt-6 mb-8 text-left pl-4">
                   {plan.features.map((feature, i) => (
                     <li key={i} className="flex items-center gap-3">
                       <span className="shrink-0 w-6 h-6 rounded-full bg-purple-50 flex items-center justify-center">
                         <Check className="w-4 h-34 text-[#590054]" />
                       </span>
                       <span className="text-gray-900 text-[16px] font-medium">
-                        {feature.feature_name}  {feature.feature_value}
+                        {humanize(feature.feature_name)}: {featureText(feature.feature_value)}
                       </span>
                     </li>
                   ))}
@@ -216,36 +219,77 @@ export default function SubscriptionsPage() {
           </div>
           )}
 
-          <div className="border rounded-xl p-8 bg-white">
-            <h3 className="text-lg font-bold mb-8 text-gray-900">Plan Comparison</h3>
-            
-            <div className="w-full overflow-x-auto">
-              <div className="min-w-[600px]">
-                <div className="grid grid-cols-4 gap-4 mb-6 text-sm font-medium text-gray-900 border-b pb-4">
-                  <div className="text-gray-900 font-bold">Feature</div>
-                  <div>Basic</div>
-                  <div>Professional</div>
-                  <div>Enterprise</div>
-                </div>
-                <div className="space-y-6">
-                  {comparisonData.map((row, index) => (
-                    <div key={index} className="grid grid-cols-4 gap-4 py-4 border-b border-gray-100 last:border-0 text-sm">
-                      <div className="font-medium text-gray-900">{row.feature}</div>
-                      <div className="text-gray-900">{row.basic}</div>
-                      <div className="text-gray-900">{row.professional}</div>
-                      <div className="text-gray-900">{row.enterprise}</div>
-                    </div>
-                  ))}
-                </div>
+          {planPages > 1 && (
+            <Pagination currentPage={planPage} totalPages={planPages} onPageChange={setPlanPage} />
+          )}
+
+          {featureNames.length > 0 && (
+            <div className="border rounded-xl p-8 bg-white">
+              <h3 className="text-lg font-bold mb-8 text-gray-900">Plan Comparison</h3>
+              <div className="w-full overflow-x-auto">
+                <table className="w-full min-w-[600px] text-sm text-left text-gray-900">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="pb-4 pr-4 font-bold">Feature</th>
+                      {plans.map((plan) => (
+                        <th key={plan.id} className="pb-4 pr-4 font-medium">
+                          {humanize(plan.name)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {featureNames.map((name) => (
+                      <tr key={name} className="border-b border-gray-100 last:border-0">
+                        <td className="py-4 pr-4 font-medium">{humanize(name)}</td>
+                        {plans.map((plan) => (
+                          <td key={plan.id} className="py-4 pr-4">
+                            {featureText(
+                              plan.features.find((f) => f.feature_name === name)?.feature_value
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
-          </div>
+          )}
         </TabsContent>
 
         <TabsContent value="invoices">
           <Card className="border rounded-xl bg-white overflow-hidden">
-            <div className="p-6 border-b">
+            <div className="p-6 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
               <h3 className="text-lg font-bold text-gray-900">All Invoices</h3>
+              <div className="flex flex-wrap gap-3">
+                <Input
+                  placeholder="Search by organization"
+                  value={invoiceAgency}
+                  onChange={(e) => {
+                    setInvoiceAgency(e.target.value);
+                    setInvoicePage(1);
+                  }}
+                  className="w-[240px]"
+                />
+                <Select
+                  value={invoiceStatus}
+                  onValueChange={(value) => {
+                    setInvoiceStatus(value);
+                    setInvoicePage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-[150px]" aria-label="Invoice status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_STATUSES}>All statuses</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                    <SelectItem value="unpaid">Unpaid</SelectItem>
+                    <SelectItem value="void">Void</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -275,27 +319,39 @@ export default function SubscriptionsPage() {
                     </>
                   ) : (
                     <>
-                      {invoicesData?.result?.map((invoice, index) => (
-                        <tr key={invoice.id || index} className="border-b last:border-0 hover:bg-gray-50/50 transition-colors">
-                          <td className="px-6 py-4 text-sm font-medium text-gray-900">{invoice.id}</td>
-                          <td className="px-6 py-4 text-sm text-gray-900">{invoice.organization}</td>
-                          <td className="px-6 py-4 text-sm font-medium text-gray-900">{invoice.amount}</td>
-                          <td className="px-6 py-4">
-                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                              invoice.status.toLowerCase() === 'paid' ? 'bg-green-100 text-green-800' : 
-                              invoice.status.toLowerCase() === 'pending' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-800'
-                            }`}>
-                              {invoice.status}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 text-sm text-gray-900">{new Date(invoice.created_at).toLocaleDateString()}</td>
-                          <td className="px-6 py-4 text-sm text-gray-900">{new Date(invoice.due_date).toLocaleDateString()}</td>
-                          <td className="px-6 py-4 text-right">
-                            <Button variant="ghost" size="sm">Download</Button>
-                          </td>
-                        </tr>
-                      ))}
-                      {(!invoicesData?.result || invoicesData.result.length === 0) && (
+                      {invoices.map((invoice) => {
+                        const url = safeUrl(invoice.pdf_url) ?? safeUrl(invoice.hosted_invoice_url);
+                        return (
+                          <tr key={invoice.id} className="border-b last:border-0 hover:bg-gray-50/50 transition-colors">
+                            <td className="px-6 py-4 text-sm font-medium text-gray-900">{invoice.id}</td>
+                            <td className="px-6 py-4 text-sm text-gray-900">{invoice.agency_name ?? "—"}</td>
+                            <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                              {formatMoney(invoice.amount, invoice.currency)}
+                            </td>
+                            <td className="px-6 py-4">
+                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                invoiceStatusClass[invoice.status?.toLowerCase()] ?? "bg-gray-100 text-gray-800"
+                              }`}>
+                                {humanize(invoice.status)}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-900">
+                              {formatDate(invoice.date_issued ?? invoice.created_at)}
+                            </td>
+                            <td className="px-6 py-4 text-sm text-gray-900">{formatDate(invoice.due_date)}</td>
+                            <td className="px-6 py-4 text-right">
+                              {url ? (
+                                <Button asChild variant="ghost" size="sm">
+                                  <a href={url} target="_blank" rel="noopener noreferrer">Download</a>
+                                </Button>
+                              ) : (
+                                <Button variant="ghost" size="sm" disabled>Download</Button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {invoices.length === 0 && (
                         <tr>
                           <td colSpan={7}>
                             <div className="h-[360px] flex flex-col items-center justify-center">
@@ -306,7 +362,9 @@ export default function SubscriptionsPage() {
                                 src="/EmptyNotification.svg"
                                 className="opacity-90"
                               />
-                              <p className="mt-4 font-medium">No data yet!</p>
+                              <p className="mt-4 font-medium">
+                                {invoicesError ? "Could not load invoices." : "No invoices found."}
+                              </p>
                             </div>
                           </td>
                         </tr>
@@ -315,6 +373,13 @@ export default function SubscriptionsPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className="pb-6">
+              <Pagination
+                currentPage={invoicePage}
+                totalPages={getTotalPages(invoicesData, invoicePage)}
+                onPageChange={setInvoicePage}
+              />
             </div>
           </Card>
         </TabsContent>
@@ -331,27 +396,16 @@ export default function SubscriptionsPage() {
         plan={selectedPlan}
       />
 
-      <AlertDialog open={!!planToDelete} onOpenChange={(open) => !open && setPlanToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This action cannot be undone. This will permanently delete the plan
-              <span className="font-semibold text-gray-900"> {planToDelete?.name}</span>.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction 
-              onClick={confirmDeletePlan}
-              className="bg-red-600 hover:bg-red-700 text-white"
-              disabled={isDeleting}
-            >
-              {isDeleting ? "Deleting..." : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={!!planToDelete}
+        onClose={() => setPlanToDelete(null)}
+        onConfirm={confirmDeletePlan}
+        title="Are you sure?"
+        description={`This will permanently delete the plan "${planToDelete?.name ?? ""}". This action cannot be undone.`}
+        confirmLabel="Delete"
+        loadingText="Deleting..."
+        isPending={isDeleting}
+      />
     </div>
   );
 }

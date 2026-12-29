@@ -39,19 +39,27 @@ export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
   asChild?: boolean;
-   isLoading?: boolean;
+  isLoading?: boolean;
+  /** Shown next to the spinner while isLoading, e.g. "Saving..." */
+  loadingText?: string;
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false,isLoading, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, isLoading, loadingText = "Please wait...", disabled, ...props }, ref) => {
     const Comp = asChild ? Slot : "button"
-       const children = isLoading ? <Spinner color="white" /> : props.children;
+       const children = isLoading ? (
+        <>
+          <Spinner size={18} className="mr-2 shrink-0" />
+          {loadingText}
+        </>
+      ) : props.children;
     return (
       <Comp
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         // children={children}
         {...props}
+        disabled={disabled || isLoading}
       >{children}</Comp>
     )
   }

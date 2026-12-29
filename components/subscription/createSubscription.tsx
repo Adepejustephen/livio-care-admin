@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -25,7 +26,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { ApiResponseError } from "@/interfaces/axios";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { useQueryClient } from "@tanstack/react-query";
 
 interface CreateSubscriptionProps {
@@ -35,7 +36,7 @@ interface CreateSubscriptionProps {
 
 const featureSchema = z.object({
   feature_name: z.string().min(1, "Feature name is required"),
-  feature_value: z.string().min(0, "Feature value is required"),
+  feature_value: z.string().min(1, "Feature value is required"),
 });
 
 const subscriptionSchema = z.object({
@@ -82,10 +83,7 @@ export function CreateSubscription({ open, onOpenChange }: CreateSubscriptionPro
       form.reset();
       onOpenChange(false);
     } catch (error) {
-      const err = error as ApiResponseError;
-      toast.error(
-        err.response?.data?.message || "Failed to create plan. Please try again."
-      );
+      toast.error(getApiErrorMessage(error, "Failed to create plan. Please try again."));
     }
   };
 
@@ -119,7 +117,7 @@ export function CreateSubscription({ open, onOpenChange }: CreateSubscriptionPro
               <FormItem>
                 <FormLabel>Description</FormLabel>
                 <FormControl>
-                  <Input placeholder="Enter plan description" {...field} />
+                  <Textarea rows={4} placeholder="Enter plan description" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -134,7 +132,7 @@ export function CreateSubscription({ open, onOpenChange }: CreateSubscriptionPro
                 <FormItem>
                   <FormLabel>Price</FormLabel>
                   <FormControl>
-                    <Input placeholder="0.00" type="number" {...field} />
+                    <Input placeholder="0.00" type="number" step="0.01" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -239,9 +237,10 @@ export function CreateSubscription({ open, onOpenChange }: CreateSubscriptionPro
             <Button
               type="submit"
               className="bg-[#590054] hover:bg-[#590054]/90 text-white"
-              disabled={isPending}
+              isLoading={isPending}
+              loadingText="Creating..."
             >
-              {isPending ? "Creating..." : "Save Plan"}
+              Save Plan
             </Button>
           </div>
         </form>

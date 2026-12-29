@@ -828,7 +828,7 @@ export default function SignUpPage() {
                     <Button
                       type="submit"
                       className="w-full"
-                      isLoading={isPending}
+                      isLoading={isPending} loadingText="Submitting..."
                     >
                       Submit
                     </Button>

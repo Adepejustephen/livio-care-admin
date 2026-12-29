@@ -3,41 +3,34 @@ import React, { useState } from "react";
 import { CustomSideDialog } from "@/components/ui/custom-side-dialog";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
 import { toast } from "sonner";
-import { ApiResponseError } from "@/interfaces/axios";
-// import { AxiosError } from "axios";
+import { useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage } from "@/lib/apiError";
+import type { Priviledge, RolePayload } from "@/interfaces/super-admin";
 
 interface AddRoleProps {
   add: boolean;
   setAdd: (open: boolean) => void;
 }
 
-interface Priviledges {
-  id: string;
-  name: string;
-  description: string;
-}
-
 export default function AddRole({ add, setAdd }: AddRoleProps) {
+  const queryClient = useQueryClient();
   const [roleName, setRoleName] = useState("");
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
 
-  const { data} = useCustomQuery<Priviledges[]>(
+  const { data} = useCustomQuery<Priviledge[]>(
     {
       url: "super-admin/priviledges/",
     },
     { queryKey: ["priviledges"] }
   );
- const { mutateAsync, isPending:isCreating } = useMutate<unknown, {
-    name: string;
-    description: string;
-    priviledge_ids: string[];
-  }>({
+ const { mutateAsync, isPending:isCreating } = useMutate<unknown, RolePayload>({
     type: "post",
     url: "super-admin/roles/create/",
   });
@@ -49,12 +42,16 @@ export default function AddRole({ add, setAdd }: AddRoleProps) {
   };
 
   const handleSave = async () => {
+    if (!roleName.trim()) {
+      toast.error("Please enter a role name");
+      return;
+    }
     const priviledge_ids = Object.keys(selected).filter(
       (key) => selected[key]
     );
 
     const payload = {
-      name: roleName,
+      name: roleName.trim(),
       description,
       priviledge_ids,
     };
@@ -62,17 +59,12 @@ export default function AddRole({ add, setAdd }: AddRoleProps) {
       const resp = await mutateAsync(payload);
       if(resp){
         toast.success("Role created successfully");
+        queryClient.invalidateQueries({ queryKey: ["roles"] });
         setAdd(false);
     }
     } catch (error) {
-      const err = error as ApiResponseError;
-      toast.error(err?.response?.data?.message || "Failed to create role");
-      
+      toast.error(getApiErrorMessage(error, "Failed to create role"));
     }
-
-
-
-    
   };
 
   return (
@@ -97,11 +89,12 @@ export default function AddRole({ add, setAdd }: AddRoleProps) {
 
           <div className="space-y-2">
             <Label className="text-[#1A1A1A]">Description</Label>
-            <Input
+            <Textarea
+              rows={4}
               placeholder="Describe this role"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="h-10 bg-white border-[#E5E7EB] rounded-lg"
+              className="min-h-24 bg-white border-[#E5E7EB] rounded-lg"
             />
           </div>
         </div>
@@ -113,7 +106,7 @@ export default function AddRole({ add, setAdd }: AddRoleProps) {
           </div>
 
           <div className="space-y-3">
-            {Array.isArray(data) && data.map((perm: Priviledges) => (
+            {Array.isArray(data) && data.map((perm) => (
               <div
                 key={perm.id}
                 className="flex items-center justify-between gap-4"
@@ -143,7 +136,7 @@ export default function AddRole({ add, setAdd }: AddRoleProps) {
           Cancel
         </Button>
 
-        <Button className="bg-primary text-white" onClick={handleSave} isLoading={isCreating}>
+        <Button className="bg-primary text-white" onClick={handleSave} isLoading={isCreating} loadingText="Saving...">
           Save
         </Button>
       </div>

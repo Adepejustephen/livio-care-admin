@@ -119,7 +119,7 @@ export default function ForgotPage() {
               </div>
 
               <Button
-                isLoading={isPending}
+                isLoading={isPending} loadingText="Sending..."
                 type="submit"
                 className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
               >

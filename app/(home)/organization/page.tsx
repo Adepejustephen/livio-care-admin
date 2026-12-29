@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { LoadingText } from "@/components/ui/loading-text";
+import { useState } from "react";
 import Image from "next/image";
 import { IoIosNotificationsOutline } from "react-icons/io";
 import { Button } from "@/components/ui/button";
@@ -15,49 +16,37 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
-import { Filter, Search, X, MoreVertical, Eye, Pencil, PauseCircle } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Filter, Search, X, MoreVertical, Eye, Pencil, PauseCircle, PlayCircle } from "lucide-react";
 import { CustomDialog } from "@/components/ui/custom-dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CustomSideDialog } from "@/components/ui/custom-side-dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import useCustomQuery from "@/hooks/useCustomQuery";
+import useMutate from "@/hooks/useMutate";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { getApiErrorMessage } from "@/lib/apiError";
+import { formatDate, getTotalPages, humanize } from "@/lib/superAdmin";
+import type {
+  AgencyAnalytics,
+  AgencyDetails,
+  AgencySummary,
+  Paginated,
+  UpdateAgencyPayload,
+} from "@/interfaces/super-admin";
 import AddOrganization from "@/components/organization/addOrganization";
 import UpdateOrganization from "@/components/organization/updateOrganization";
 
-type Analytics = {
-  total_active_agencies: number;
-  total_agencies: number;
-};
+const EMPTY_FILTERS = { plan_name: "", status: "", start_date: "", end_date: "" };
 
-type AgencySummary = {
-  id: string;
-  agency_name: string;
-  primary_email: string;
-  plan_name: string;
-  status: string;
-  total_caregivers: number;
-  total_clients: number;
-  date_joined: string;
-};
+const isSuspended = (org: AgencySummary) =>
+  org.is_suspended ?? org.status?.toLowerCase() === "suspended";
 
-type AgenciesPaginated = {
-  count: number;
-  next: string | null;
-  previous: string | null;
-  results: AgencySummary[];
-};
+const statusClass = (status?: string) =>
+  status?.toLowerCase() === "active"
+    ? "bg-[#E8F8ED] text-[#21A249]"
+    : "bg-red-200 text-red-800";
 
-type AgencyDetails = {
-  id: string;
-  agency_name: string;
-  primary_email: string;
-  plan_name: string;
-  status: string;
-  total_caregivers: number;
-  total_clients: number;
-  agency_type?: string;
-};
 // KPI card used at the top
 function KpiCard({
   label,
@@ -88,26 +77,22 @@ function KpiCard({
 }
 
 export default function OrganizationPage() {
-  // Pagination
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [search, setSearch] = useState("");
 
-  const {
-    data: analyticsData,
-    isPending: loadingAnalytics,
-  } = useCustomQuery<Analytics>(
-    {
-      url: "super-admin/agencies/analytics/",
-    },
-    { queryKey: ["agencies-analytics"] }
-  );
-  console.log(analyticsData);
-  
-  const agenciesAnalytics = ((analyticsData) ?? (analyticsData )) as { total_agencies?: number; total_active_agencies?: number } | undefined;
-  const [filters, setFilters] = useState<{ plan_name: string; status: string; start_date: string; end_date: string }>({ plan_name: "", status: "", start_date: "", end_date: "" });
+  const { data: agenciesAnalytics, isPending: loadingAnalytics } =
+    useCustomQuery<AgencyAnalytics>(
+      { url: "super-admin/agencies/analytics/" },
+      { queryKey: ["agencies-analytics"] }
+    );
+
   const {
     data: agenciesData,
     isPending: loadingAgencies,
-  } = useCustomQuery<AgenciesPaginated>(
+    isError: agenciesError,
+  } = useCustomQuery<Paginated<AgencySummary>>(
     {
       url: "super-admin/agencies/",
       config: {
@@ -116,88 +101,41 @@ export default function OrganizationPage() {
           status: filters.status || undefined,
           start_date: filters.start_date || undefined,
           end_date: filters.end_date || undefined,
-          page: page || undefined,
+          page,
         },
       },
     },
-    { queryKey: ["agencies", filters.plan_name, filters.status, filters.start_date, filters.end_date, page] }
+    { queryKey: ["agencies", filters, page] }
   );
-// console.log(agenciesData);
 
-  // Organizations state
-  const [organizations, setOrganizations] = useState<Array<{
-    name: string;
-    email: string;
-    clients: number;
-    caregivers: number;
-    plan: string;
-    status: string;
-  }>>(Array.from({ length: 10 }).map(() => ({
-    name: "Caring Hearts Agency",
-    email: "admin@caringhearts.com",
-    clients: 500,
-    caregivers: 40,
-    plan: "Premium",
-    status: "Active",
-  })));
-
-
-  const hasData = (agenciesData?.results?.length ?? 0) > 0;
-
-  const paginated = ((agenciesData) ?? (agenciesData )) as AgenciesPaginated | undefined;
-  const pageSize = Array.isArray(paginated?.results) ? paginated!.results.length : 0;
-  const totalPages = pageSize > 0 ? Math.ceil((paginated?.count ?? 0) / pageSize) : 1;
+  // The agencies endpoint has no text search, so this narrows the loaded page.
+  const term = search.trim().toLowerCase();
+  const agencies = (agenciesData?.results ?? []).filter(
+    (org) =>
+      !term ||
+      org.agency_name?.toLowerCase().includes(term) ||
+      org.primary_email?.toLowerCase().includes(term)
+  );
+  const totalPages = getTotalPages(agenciesData, page);
 
   // View & edit state
   const [viewOpen, setViewOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [upgradePlan, setUpgradePlan] = useState<string>("Premium");
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
-  const [selectedOrg, setSelectedOrg] = useState<null | {
-    name: string;
-    email: string;
-    clients: number;
-    caregivers: number;
-    plan: string;
-    status: string;
-    agency_type?: string;
-    recent?: {
-      lastLogin: string;
-      accountCreated: string;
-      lastPayment: string;
-    };
-  }>(null);
-  console.log(selectedAgencyId);
-  
+  const [suspension, setSuspension] = useState<{ org: AgencySummary; suspend: boolean } | null>(null);
 
-  const { data: agencyDetailsData, isPending: loadingAgencyDetails } = useCustomQuery<AgencyDetails>(
-    { url: selectedAgencyId ? `super-admin/agencies/${selectedAgencyId}/` : "super-admin/agencies/" },
-    { queryKey: ["agency-details", selectedAgencyId], enabled: !!selectedAgencyId }
+  const { data: selectedOrg, isError: agencyDetailsError } = useCustomQuery<AgencyDetails>(
+    { url: `super-admin/agencies/${selectedAgencyId}/` },
+    { queryKey: ["agency-details", selectedAgencyId], enabled: !!selectedAgencyId && viewOpen }
   );
 
-  useEffect(() => {
-    const d = (agencyDetailsData) ?? undefined;
-    if (d) {
-      setSelectedOrg({
-        name: d.agency_name,
-        email: d.primary_email,
-        clients: d.total_clients,
-        caregivers: d.total_caregivers,
-        plan: d.plan_name,
-        status: d.status,
-        agency_type: d.agency_type,
-        recent: {
-          lastLogin: "—",
-          accountCreated: "—",
-          lastPayment: "—",
-        },
-      });
-    }
-  }, [agencyDetailsData]);
-  
+  const { mutateAsync: editAgency, isPending: updatingSuspension } = useMutate<
+    unknown,
+    UpdateAgencyPayload
+  >({ type: "patch", url: "super-admin/agencies/:id/edit/" });
+
   const openView = (id: string) => {
     setSelectedAgencyId(id);
     setViewOpen(true);
@@ -208,8 +146,27 @@ export default function OrganizationPage() {
     setEditOpen(true);
   };
 
-  const suspendOrg = (idx: number) => {
-    setOrganizations(prev => prev.map((o, i) => i === idx ? { ...o, status: "Suspended" } : o));
+  const updateFilter = (change: Partial<typeof EMPTY_FILTERS>) => {
+    setFilters((prev) => ({ ...prev, ...change }));
+    setPage(1);
+  };
+
+  const confirmSuspension = async () => {
+    if (!suspension) return;
+    const { org, suspend } = suspension;
+    try {
+      await editAgency({ is_suspended: suspend }, { id: org.id });
+      toast.success(`${org.agency_name} ${suspend ? "suspended" : "unsuspended"}`);
+      queryClient.invalidateQueries({ queryKey: ["agencies"] });
+      queryClient.invalidateQueries({ queryKey: ["agencies-analytics"] });
+      queryClient.invalidateQueries({ queryKey: ["agency-details", org.id] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      setSuspension(null);
+    } catch (error) {
+      toast.error(
+        getApiErrorMessage(error, `Failed to ${suspend ? "suspend" : "unsuspend"} organization`)
+      );
+    }
   };
 
   return (
@@ -243,7 +200,7 @@ export default function OrganizationPage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 w-full md:w-auto">
             <div className="flex-1 hidden md:block" />
             <div className="relative w-full md:w-[320px]">
-              <Input placeholder="Search" className="h-9 bg-[#F9FAFB] border-[#E5E7EB] placeholder:pl-7 rounded-3xl w-full" />
+              <Input placeholder="Search this page" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 bg-[#F9FAFB] border-[#E5E7EB] pl-9 rounded-3xl w-full" />
               <Search className="absolute top-1/2 left-3 -translate-y-1/2 w-4 h-4 text-[#666666]" />
             </div>
           </div>
@@ -259,7 +216,6 @@ export default function OrganizationPage() {
           <Table className="">
             <TableHeader>
               <TableRow>
-                <TableHead className="w-10"></TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Primary Email</TableHead>
                 <TableHead>Total Clients</TableHead>
@@ -274,7 +230,7 @@ export default function OrganizationPage() {
               <>
             {[...Array(5)].map((_, index) => (
               <TableRow key={index}>
-                {[...Array(8)].map((__, colIndex) => (
+                {[...Array(7)].map((__, colIndex) => (
                   <TableCell key={colIndex}>
                     <div className="h-4 bg-gray-200 rounded animate-pulse" />
                   </TableCell>
@@ -283,9 +239,9 @@ export default function OrganizationPage() {
             ))}
           </>
             ) :(
-              !hasData ? (
+              agencies.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8}>
+                  <TableCell colSpan={7}>
                     <div className="h-[360px] flex flex-col items-center justify-center">
                       <Image
                         width={120}
@@ -294,23 +250,22 @@ export default function OrganizationPage() {
                         src="/EmptyNotification.svg"
                         className="opacity-90"
                       />
-                      <p className="mt-4 font-medium">No data yet!</p>
+                      <p className="mt-4 font-medium">
+                        {agenciesError ? "Could not load organizations." : "No organizations found."}
+                      </p>
                     </div>
                   </TableCell>
                 </TableRow>
               ) : (
-                (agenciesData?.results?.length ?? 0) > 0 && agenciesData?.results?.map((org, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell className="w-10">
-                      <Checkbox />
-                    </TableCell>
+                agencies.map((org) => (
+                  <TableRow key={org.id}>
                     <TableCell className="text-[#1A1A1A]">{org?.agency_name ?? "-"}</TableCell>
                     <TableCell className="text-[#666666]">{org?.primary_email ?? "-"}</TableCell>
                     <TableCell className="text-left">{org?.total_clients ?? "-"}</TableCell>
                     <TableCell className="text-left">{org?.total_caregivers ?? "-"}</TableCell>
                     <TableCell>{org?.plan_name ?? "-"}</TableCell>
                     <TableCell>
-                      <span className={`px-3 py-1 rounded-full ${org.status === "inactive"?"bg-red-200 text-red-800":"bg-[#E8F8ED] text-[#21A249]"}  text-xs`}>
+                      <span className={`px-3 py-1 rounded-full ${statusClass(org.status)} text-xs`}>
                         {org.status}
                       </span>
                     </TableCell>
@@ -328,9 +283,18 @@ export default function OrganizationPage() {
                           <DropdownMenuItem onClick={() => openEdit(org.id)}>
                             <Pencil className="w-4 h-4 mr-2" /> Update
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => suspendOrg(idx)}>
-                            <PauseCircle className="w-4 h-4 mr-2" /> Suspend
-                          </DropdownMenuItem>
+                          {/* Status can read "inactive" for reasons other than
+                              suspension, so inactive agencies get both actions. */}
+                          {!isSuspended(org) && (
+                            <DropdownMenuItem onClick={() => setSuspension({ org, suspend: true })}>
+                              <PauseCircle className="w-4 h-4 mr-2" /> Suspend
+                            </DropdownMenuItem>
+                          )}
+                          {(org.is_suspended ?? org.status?.toLowerCase() !== "active") && (
+                            <DropdownMenuItem onClick={() => setSuspension({ org, suspend: false })}>
+                              <PlayCircle className="w-4 h-4 mr-2" /> Unsuspend
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -363,9 +327,9 @@ export default function OrganizationPage() {
               </button>
             </div>
                     <div className="space-y-6 max-h-[500px] overflow-y-auto p-6">
-                    {loadingAgencyDetails || !selectedOrg ? (
+                    {!selectedOrg ? (
                       <div className="h-[300px] flex items-center justify-center text-sm text-gray-500">
-                        Loading details...
+                        {agencyDetailsError ? "Could not load this organization." : <LoadingText>Loading details...</LoadingText>}
                       </div>
                     ) : (
                     <>
@@ -373,46 +337,34 @@ export default function OrganizationPage() {
                     <div className="">
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Name</span>
-                        <span className="font-medium">{selectedOrg?.name}</span>
+                        <span className="font-medium">{selectedOrg.agency_name}</span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Primary Email</span>
-                        <span className="font-medium">{selectedOrg?.email}</span>
+                        <span className="font-medium">{selectedOrg.primary_email}</span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Total Clients</span>
-                        <span className="font-medium">{selectedOrg?.clients}</span>
+                        <span className="font-medium">{selectedOrg.total_clients}</span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Total Caregivers</span>
-                        <span className="font-medium">{selectedOrg?.caregivers}</span>
+                        <span className="font-medium">{selectedOrg.total_caregivers}</span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Status</span>
-                        <span className={`px-3 py-1 rounded-full ${selectedOrg?.status === "inactive"?"bg-red-200 text-red-700":"bg-[#E8F8ED] text-[#21A249]"}  text-xs`}>
-                            {selectedOrg?.status}
+                        <span className={`px-3 py-1 rounded-full ${statusClass(selectedOrg.status)} text-xs`}>
+                            {selectedOrg.status}
                         </span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Plan</span>
-                        <div className="flex items-center gap-3">
-                          <span className="font-medium">{selectedOrg?.plan}</span>
-                          <Button
-                            variant="outline"
-                            className="border-primary text-primary h-8 px-3"
-                            onClick={() => {
-                              setUpgradePlan(selectedOrg?.plan ?? "");
-                              setUpgradeOpen(true);
-                            }}
-                          >
-                            Upgrade
-                          </Button>
-                        </div>
+                        <span className="font-medium">{selectedOrg.plan_name}</span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4">
                         <span className="text-[#666666]">Services Type</span>
                         <span className="font-medium">
-                            {selectedOrg?.agency_type ?? "..."}
+                            {[selectedOrg.agency_type ?? []].flat().map(humanize).join(", ") || "—"}
                         </span>
                         </div>
                     </div>
@@ -425,19 +377,19 @@ export default function OrganizationPage() {
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Last login</span>
                         <span className="font-medium">
-                            {selectedOrg?.recent?.lastLogin ?? "—"}
+                            {formatDate(selectedOrg.last_login, "dd/MM/yyyy HH:mm")}
                         </span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4 border-b">
                         <span className="text-[#666666]">Account Created</span>
                         <span className="font-medium">
-                            {selectedOrg?.recent?.accountCreated ?? "—"}
+                            {formatDate(selectedOrg.date_joined)}
                         </span>
                         </div>
                         <div className="flex justify-between items-center py-4 px-4">
                         <span className="text-[#666666]">Last payment</span>
                         <span className="font-medium">
-                            {selectedOrg?.recent?.lastPayment ?? "—"}
+                            {formatDate(selectedOrg.last_subscription_payment_date)}
                         </span>
                         </div>
                     </div>
@@ -450,43 +402,26 @@ export default function OrganizationPage() {
 
         {addOpen && <AddOrganization addOpen={addOpen} setAddOpen={setAddOpen} />}
         
-        {upgradeOpen && selectedOrg && (
-          <CustomSideDialog title="Upgrade Plan" open={upgradeOpen} onOpenChange={setUpgradeOpen} className="w-[500px]">
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-sm text-[#666666]">Select Plan</label>
-                <Select value={upgradePlan} onValueChange={setUpgradePlan}>
-                  <SelectTrigger className="h-10">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Premium">Premium</SelectItem>
-                    <SelectItem value="Basic">Basic</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-4">
-              <Button variant="outline" className="border-primary text-primary" onClick={() => setUpgradeOpen(false)}>Cancel</Button>
-              <Button
-                className="bg-primary text-white"
-                onClick={() => {
-                  const idx = organizations.findIndex(o => o.email === selectedOrg?.email && o.name === selectedOrg?.name);
-                  if (idx !== -1) {
-                    setOrganizations(prev => prev.map((o, i) => i === idx ? { ...o, plan: upgradePlan } : o));
-                  }
-                  setSelectedOrg(prev => prev ? { ...prev, plan: upgradePlan } : prev);
-                  setUpgradeOpen(false);
-                }}
-              >
-                Confirm Upgrade
-              </Button>
-            </div>
-          </CustomSideDialog>
-        )}
-
         {editOpen && (
           <UpdateOrganization open={editOpen} setOpen={setEditOpen} organizationId={selectedAgencyId} />
+        )}
+
+        {suspension && (
+          <ConfirmDialog
+            open
+            onClose={() => setSuspension(null)}
+            onConfirm={confirmSuspension}
+            title={suspension.suspend ? "Suspend Organization" : "Unsuspend Organization"}
+            description={
+              suspension.suspend
+                ? `Suspend ${suspension.org.agency_name}? You can unsuspend it later.`
+                : `Restore access for ${suspension.org.agency_name}?`
+            }
+            confirmLabel={suspension.suspend ? "Suspend" : "Unsuspend"}
+            loadingText={suspension.suspend ? "Suspending..." : "Unsuspending..."}
+            destructive={suspension.suspend}
+            isPending={updatingSuspension}
+          />
         )}
 
         {/* Pagination */}
@@ -498,7 +433,7 @@ export default function OrganizationPage() {
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="text-sm text-[#666666]">Plan</label>
-                <Select value={filters.plan_name} onValueChange={(v) => setFilters((p) => ({ ...p, plan_name: v }))}>
+                <Select value={filters.plan_name} onValueChange={(v) => updateFilter({ plan_name: v })}>
                   <SelectTrigger className="h-9 bg-[#F9FAFB] border-[#E5E7EB]">
                     <SelectValue placeholder="Select plan" />
                   </SelectTrigger>
@@ -506,13 +441,12 @@ export default function OrganizationPage() {
                     <SelectItem value="basic">Basic</SelectItem>
                     <SelectItem value="standard">Standard</SelectItem>
                     <SelectItem value="premium">Premium</SelectItem>
-                    <SelectItem value="na">N/A</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div>
                 <label className="text-sm text-[#666666]">Status</label>
-                <Select value={filters.status} onValueChange={(v) => setFilters((p) => ({ ...p, status: v }))}>
+                <Select value={filters.status} onValueChange={(v) => updateFilter({ status: v })}>
                   <SelectTrigger className="h-9 bg-[#F9FAFB] border-[#E5E7EB]">
                     <SelectValue placeholder="Select status" />
                   </SelectTrigger>
@@ -524,16 +458,16 @@ export default function OrganizationPage() {
               </div>
               <div>
                 <label className="text-sm text-[#666666]">Start date</label>
-                <Input type="date" value={filters.start_date} onChange={(e) => setFilters((p) => ({ ...p, start_date: e.target.value }))} className="h-9 bg-[#F9FAFB] border-[#E5E7EB]" />
+                <Input type="date" value={filters.start_date} onChange={(e) => updateFilter({ start_date: e.target.value })} className="h-9 bg-[#F9FAFB] border-[#E5E7EB]" />
               </div>
               <div>
                 <label className="text-sm text-[#666666]">End date</label>
-                <Input type="date" value={filters.end_date} onChange={(e) => setFilters((p) => ({ ...p, end_date: e.target.value }))} className="h-9 bg-[#F9FAFB] border-[#E5E7EB]" />
+                <Input type="date" value={filters.end_date} onChange={(e) => updateFilter({ end_date: e.target.value })} className="h-9 bg-[#F9FAFB] border-[#E5E7EB]" />
               </div>
             </div>
           </div>
           <div className="flex items-center justify-end gap-2 p-6">
-            <Button variant="outline" className="border-primary text-primary" onClick={() => { setFilters({ plan_name: "", status: "", start_date: "", end_date: "" }); setFilterOpen(false); }}>Clear</Button>
+            <Button variant="outline" className="border-primary text-primary" onClick={() => { updateFilter(EMPTY_FILTERS); setFilterOpen(false); }}>Clear</Button>
             <Button className="bg-primary text-white" onClick={() => setFilterOpen(false)}>Apply</Button>
           </div>
         </CustomDialog>

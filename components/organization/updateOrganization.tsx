@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/ui/loading-text";
 import React, { useEffect } from 'react';
 import useMutate from "@/hooks/useMutate";
 import useCustomQuery from "@/hooks/useCustomQuery";
@@ -21,28 +22,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { CustomSideDialog } from "@/components/ui/custom-side-dialog";
-import { AxiosError } from 'axios';
+import { getApiErrorMessage, getFieldErrors } from "@/lib/apiError";
+import type { AgencyDetails, UpdateAgencyPayload } from "@/interfaces/super-admin";
 
-type OrganizationDetail = {
-    "id": string,
-    "agency_name": string,
-    "primary_email":string,
-    "agency_type": string[],
-    "address":string,
-    "plan_name": string,
-    "status":string,
-    "total_caregivers":number,
-    "total_clients":number,
-    "date_joined":string,
-    "last_login":string,
-    "last_subscription_payment_date": string,
-    "is_suspended": boolean
-}
-
+// The details endpoint does not return services_offered or no_of_sites, so those
+// start blank and are only sent when the user fills them in.
 const updateOrganizationSchema = z.object({
-  name: z.string().min(1, "Organization name is required"),
-  services_offered: z.array(z.string()).min(1, "Select at least one service"),
-  no_of_sites: z.coerce.number().min(0, "Must be 0 or greater"),
+  name: z.string().trim().min(1, "Organization name is required"),
+  services_offered: z.array(z.string()),
+  no_of_sites: z.string().regex(/^\d*$/, "Must be 0 or greater"),
   is_suspended: z.boolean(),
 });
 
@@ -57,17 +45,18 @@ interface UpdateOrganizationProps {
 export default function UpdateOrganization({ open, setOpen, organizationId }: UpdateOrganizationProps) {
   const queryClient = useQueryClient();
 
-  const { data: agencyData, isLoading } = useCustomQuery<OrganizationDetail>({
+  const { data: agencyData, isLoading, isError } = useCustomQuery<AgencyDetails>({
     url: `super-admin/agencies/${organizationId}/`,
   }, {
     queryKey: ["agency-details", organizationId],
     enabled: !!organizationId && open,
+    // A background refetch would overwrite what the user is typing
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
-  console.log(agencyData);
-  
 
-  const { mutateAsync, isPending } = useMutate<OrganizationDetail, UpdateOrganizationFormValues>({
-      type: "patch",
+  const { mutateAsync, isPending } = useMutate<unknown, UpdateAgencyPayload>({
+    type: "patch",
     url: `super-admin/agencies/${organizationId}/edit/`,
   });
 
@@ -76,53 +65,54 @@ export default function UpdateOrganization({ open, setOpen, organizationId }: Up
     defaultValues: {
       name: '',
       services_offered: [],
-      no_of_sites: 0,
+      no_of_sites: '',
       is_suspended: false,
     },
   });
 
-useEffect(() => {
-    if (agencyData) {
-        const data = agencyData;
-        
-        // Check if agency_type is an array, otherwise create a default array
-        const services = Array.isArray(data.agency_type) 
-            ? data.agency_type 
-            : (data.agency_type ? [data.agency_type] : []);
-        
-        form.reset({
-            name: data.agency_name || '',
-            services_offered: services,
-            no_of_sites: data.total_clients || 0,
-            is_suspended: data.is_suspended || false,
-        });
+  const initialSuspended =
+    agencyData?.is_suspended ?? agencyData?.status?.toLowerCase() === "suspended";
+
+  useEffect(() => {
+    if (!agencyData) return;
+    form.reset({
+      name: agencyData.agency_name || '',
+      services_offered: [],
+      no_of_sites: '',
+      is_suspended: initialSuspended,
+    });
+  }, [agencyData, initialSuspended, form]);
+
+  const handleSubmit = async (values: UpdateOrganizationFormValues) => {
+    const payload: UpdateAgencyPayload = {};
+    if (values.name !== agencyData?.agency_name) payload.name = values.name;
+    if (values.services_offered.length > 0) payload.services_offered = values.services_offered;
+    if (values.no_of_sites !== '') payload.no_of_sites = Number(values.no_of_sites);
+    if (values.is_suspended !== initialSuspended) payload.is_suspended = values.is_suspended;
+
+    if (Object.keys(payload).length === 0) {
+      toast.info("No changes to save");
+      return;
     }
-}, [agencyData, form]);
-  const handleSubmit = async (data: UpdateOrganizationFormValues) => {
+
     try {
-      await mutateAsync(data);
+      await mutateAsync(payload);
       toast.success("Organization updated successfully");
       queryClient.invalidateQueries({ queryKey: ["agencies"] });
+      queryClient.invalidateQueries({ queryKey: ["agencies-analytics"] });
       queryClient.invalidateQueries({ queryKey: ["agency-details", organizationId] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       setOpen(false);
     } catch (error) {
-      const err = error as AxiosError
-        const responseData = err?.response?.data;
-        if (responseData && typeof responseData === 'object') {
-             Object.entries(responseData).forEach(([key, value]) => {
-                const errorMessage = Array.isArray(value) ? value[0] : String(value);
-                 if (key === 'non_field_errors' || key === 'detail' || key === 'message') {
-                    toast.error(errorMessage);
-                 } else {
-                    form.setError(key as keyof UpdateOrganizationFormValues, {
-                        type: "server",
-                        message: errorMessage,
-                    });
-                 }
-             });
-        } else {
-             toast.error("Failed to update organization");
-        }
+      const fieldErrors = Object.entries(getFieldErrors(error)).filter(
+        ([key]) => key in updateOrganizationSchema.shape
+      );
+      if (fieldErrors.length === 0) {
+        toast.error(getApiErrorMessage(error, "Failed to update organization"));
+      }
+      fieldErrors.forEach(([key, message]) =>
+        form.setError(key as keyof UpdateOrganizationFormValues, { type: "server", message })
+      );
     }
   };
 
@@ -134,7 +124,9 @@ useEffect(() => {
       className="w-[500px]"
     >
       {isLoading ? (
-          <div className="flex items-center justify-center h-40">Loading...</div>
+          <div className="flex items-center justify-center h-40"><LoadingText /></div>
+      ) : isError ? (
+          <div className="flex items-center justify-center h-40 text-sm text-red-500">Could not load this organization.</div>
       ) : (
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -158,8 +150,11 @@ useEffect(() => {
               render={() => (
                 <FormItem>
                   <FormLabel>Services</FormLabel>
+                  <p className="text-xs text-muted-foreground">
+                    Selecting any replaces the current list. Leave blank to keep it.
+                  </p>
                   <div className="space-y-2">
-                    {["residential", "domiciliary"].map((service) => (
+                    {["residential", "domiciliary", "live_in"].map((service) => (
                       <FormField
                         key={service}
                         control={form.control}
@@ -205,7 +200,7 @@ useEffect(() => {
                 <FormItem>
                   <FormLabel>Number of Sites</FormLabel>
                   <FormControl>
-                    <Input type="number" placeholder="Enter number of sites" {...field} />
+                    <Input type="number" min={0} placeholder="Leave blank to keep current" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -237,8 +232,8 @@ useEffect(() => {
               <Button type="button" variant="outline" onClick={() => setOpen(false)} className='bg-white text-primary hover:bg-gray-100 border-primary'>
                 Cancel
               </Button>
-              <Button type="submit" disabled={isPending}>
-                {isPending ? "Saving..." : "Save"}
+              <Button type="submit" isLoading={isPending} loadingText="Saving...">
+                Save
               </Button>
             </div>
           </form>

@@ -1,5 +1,6 @@
 "use client";
 
+import { LoadingText } from "@/components/ui/loading-text";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -160,7 +161,7 @@ export function VerificationStep({ form }: VerificationStepProps) {
             htmlFor="dbs-upload"
             className="cursor-pointer bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 disabled:opacity-50 inline-block"
           >
-            {isPending ? "Uploading..." : "Upload DBS Certificate"}
+            {isPending ? <LoadingText>Uploading...</LoadingText> : "Upload DBS Certificate"}
           </label>
         </div>
         
@@ -210,7 +211,7 @@ export function VerificationStep({ form }: VerificationStepProps) {
               htmlFor="certifications-upload"
               className="cursor-pointer bg-primary text-white px-4 py-2 rounded-lg hover:bg-primary/90 disabled:opacity-50 inline-block"
             >
-              {isPending ? "Uploading..." : "Upload File"}
+              {isPending ? <LoadingText>Uploading...</LoadingText> : "Upload File"}
             </label>
             {pendingFile && (
               <span className="text-sm text-green-600">
