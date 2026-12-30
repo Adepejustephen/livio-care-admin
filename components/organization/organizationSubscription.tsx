@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import useCustomQuery from "@/hooks/useCustomQuery";
-import { useSubscriptionAction } from "@/hooks/useSubscriptionAction";
+import { useBillingAction } from "@/hooks/useBillingAction";
 import type {
   AgencySubscription,
   AgencySummary,
@@ -79,7 +79,13 @@ export default function OrganizationSubscription({
     enabled: dialog === "change_plan" || dialog === "trial",
     staleTime: 180_000,
   });
-  const { mutateAsync, isPending } = useSubscriptionAction(id);
+  const { mutateAsync, isPending } = useBillingAction([
+    "agencies",
+    "agencies-analytics",
+    "agency-details",
+    "agency-subscription",
+    "billing",
+  ]);
 
   const subscriptions = [...(data?.results ?? [])].sort(
     (a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)
@@ -104,7 +110,7 @@ export default function OrganizationSubscription({
 
   const run = async (action: SubscriptionAction, done: string) => {
     try {
-      await mutateAsync(action);
+      await mutateAsync({ url: `super-admin/agencies/${id}/subscription/`, payload: action });
       toast.success(done);
       setDialog(null);
     } catch (error) {

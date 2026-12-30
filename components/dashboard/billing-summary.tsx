@@ -37,12 +37,11 @@ export function Money({ rows }: { rows: { currency: string; amount: string }[] }
   ));
 }
 
-export default function BillingSummary() {
-  const [months] = useState(lastTwelveMonths);
-  const [month, setMonth] = useState(months[0].value);
+/** The billing figures for the given calendar filters. */
+export function BillingStats({ params }: { params: Record<string, string> }) {
   const { data, isLoading, isError } = useCustomQuery<Summary>(
-    { url: "super-admin/billing/summary/", config: { params: { month } } },
-    { queryKey: ["dashboard", "billing-summary", month] }
+    { url: "super-admin/billing/summary/", config: { params } },
+    { queryKey: ["billing", "summary", params] }
   );
 
   const revenue = data?.revenue ?? [];
@@ -52,22 +51,7 @@ export default function BillingSummary() {
   const note = (text: string) => !isError && <p className="text-xs text-gray-500">{text}</p>;
 
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-4">
-        <h2 className="font-semibold">Billing</h2>
-        <Select value={month} onValueChange={setMonth}>
-          <SelectTrigger className="w-44 h-9 py-0 bg-white" aria-label="Billing month">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {months.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
+    <>
       {isError && (
         <p role="alert" className="text-sm text-gray-500">
           Billing figures are not available. They could not be loaded, or your role does not
@@ -112,6 +96,32 @@ export default function BillingSummary() {
           value={stat(data?.failed_payments ?? 0)}
         />
       </div>
+    </>
+  );
+}
+
+export default function BillingSummary() {
+  const [months] = useState(lastTwelveMonths);
+  const [month, setMonth] = useState(months[0].value);
+
+  return (
+    <section className="space-y-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="font-semibold">Billing</h2>
+        <Select value={month} onValueChange={setMonth}>
+          <SelectTrigger className="w-44 h-9 py-0 bg-white" aria-label="Billing month">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {months.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <BillingStats params={{ month }} />
     </section>
   );
 }

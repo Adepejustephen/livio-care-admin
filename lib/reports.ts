@@ -41,6 +41,7 @@ export interface ReportRange {
 
 /** Null while a custom range is incomplete or the wrong way round. */
 export const getReportRange = (period: string, start: string, end: string): ReportRange | null => {
+  if (period === "all") return { params: {}, from: "", to: "" };
   const today = new Date();
   if (period === "custom") {
     if (start < "2000" || end < start) return null;

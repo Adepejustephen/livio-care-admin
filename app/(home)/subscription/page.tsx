@@ -6,44 +6,29 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Check, Plus, Trash2 } from "lucide-react";
+import CreateInvoice from "@/components/billing/createInvoice";
+import Invoices from "@/components/billing/invoices";
+import Transactions from "@/components/billing/transactions";
 import { CreateSubscription } from "@/components/subscription/createSubscription";
 import { EditSubscription } from "@/components/subscription/editSubscription";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useDebounce } from "@/hooks/useDebounce";
 import { getApiErrorMessage } from "@/lib/apiError";
-import { formatDate, formatMoney, getTotalPages, humanize } from "@/lib/superAdmin";
-import type { Invoice, Paginated, Plan } from "@/interfaces/super-admin";
-import { Input } from "@/components/ui/input";
+import { formatMoney, getTotalPages, humanize } from "@/lib/superAdmin";
+import type { Paginated, Plan } from "@/interfaces/super-admin";
 import { Pagination } from "@/components/ui/pagination";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import Image from "next/image";
-
-const ALL_STATUSES = "all";
 
 const featureText = (value?: string) => {
   if (value === undefined || value === "" || value === "false") return "—";
   return value === "true" ? "Included" : humanize(value);
 };
 
-const safeUrl = (url?: string | null) => (url && /^https?:\/\//i.test(url) ? url : undefined);
-
-const invoiceStatusClass: Record<string, string> = {
-  paid: "bg-green-100 text-green-800",
-  unpaid: "bg-yellow-100 text-yellow-800",
-};
-
 export default function SubscriptionsPage() {
   const [isCreatePlanOpen, setIsCreatePlanOpen] = useState(false);
+  const [isCreateInvoiceOpen, setIsCreateInvoiceOpen] = useState(false);
   const [isEditPlanOpen, setIsEditPlanOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null);
   const [activeTab, setActiveTab] = useState("plans");
@@ -52,10 +37,6 @@ export default function SubscriptionsPage() {
   const queryClient = useQueryClient();
 
   const [planPage, setPlanPage] = useState(1);
-  const [invoicePage, setInvoicePage] = useState(1);
-  const [invoiceAgency, setInvoiceAgency] = useState("");
-  const [invoiceStatus, setInvoiceStatus] = useState(ALL_STATUSES);
-  const agencyName = useDebounce(invoiceAgency.trim());
 
   const { data: plansData, isLoading, isError: plansError } = useCustomQuery<Paginated<Plan>>(
     { url: "billing/plans/", config: { params: { page: planPage } } },
@@ -68,28 +49,6 @@ export default function SubscriptionsPage() {
   const featureNames = [
     ...new Set(plans.flatMap((plan) => plan.features.map((f) => f.feature_name))),
   ];
-
-  const {
-    data: invoicesData,
-    isLoading: isLoadingInvoices,
-    isError: invoicesError,
-  } = useCustomQuery<Paginated<Invoice>>(
-    {
-      url: "billing/invoices/",
-      config: {
-        params: {
-          agency_name: agencyName || undefined,
-          status: invoiceStatus === ALL_STATUSES ? undefined : invoiceStatus,
-          page: invoicePage,
-        },
-      },
-    },
-    {
-      queryKey: ["billing/invoices/", agencyName, invoiceStatus, invoicePage],
-      enabled: activeTab === "invoices",
-    }
-  );
-  const invoices = invoicesData?.results ?? [];
 
   const { mutateAsync: deletePlan, isPending: isDeleting } = useMutate({
     url: "billing/plans/:id/delete/",
@@ -131,16 +90,26 @@ export default function SubscriptionsPage() {
             >
               Invoices
             </TabsTrigger>
-          </TabsList>
-          <div className="pb-2 md:pb-0">
-            <Button 
-              className="bg-[#590054] hover:bg-[#590054]/90 text-white rounded-md px-6"
-              onClick={() => activeTab === "plans" ? setIsCreatePlanOpen(true) : null}
+            <TabsTrigger
+              value="transactions"
+              className="border-0 rounded-none data-[state=active]:border-b-2  data-[state=active]:border-[#590054] data-[state=active]:text-[#590054] data-[state=active]:shadow-none px-4 py-3 text-base font-bold text-gray-500 "
             >
-              <Plus className="w-4 h-4 mr-2" />
-              {activeTab === "plans" ? "Create Plan" : "Create Invoice"}
-            </Button>
-          </div>
+              Transactions
+            </TabsTrigger>
+          </TabsList>
+          {activeTab !== "transactions" && (
+            <div className="pb-2 md:pb-0">
+              <Button
+                className="bg-[#590054] hover:bg-[#590054]/90 text-white rounded-md px-6"
+                onClick={() =>
+                  activeTab === "plans" ? setIsCreatePlanOpen(true) : setIsCreateInvoiceOpen(true)
+                }
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                {activeTab === "plans" ? "Create Plan" : "Create Invoice"}
+              </Button>
+            </div>
+          )}
         </div>
 
         <TabsContent value="plans" className="space-y-12">
@@ -259,129 +228,11 @@ export default function SubscriptionsPage() {
         </TabsContent>
 
         <TabsContent value="invoices">
-          <Card className="border rounded-xl bg-white overflow-hidden">
-            <div className="p-6 border-b flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <h3 className="text-lg font-bold text-gray-900">All Invoices</h3>
-              <div className="flex flex-wrap gap-3">
-                <Input
-                  placeholder="Search by organization"
-                  value={invoiceAgency}
-                  onChange={(e) => {
-                    setInvoiceAgency(e.target.value);
-                    setInvoicePage(1);
-                  }}
-                  className="w-[240px]"
-                />
-                <Select
-                  value={invoiceStatus}
-                  onValueChange={(value) => {
-                    setInvoiceStatus(value);
-                    setInvoicePage(1);
-                  }}
-                >
-                  <SelectTrigger className="w-[150px]" aria-label="Invoice status">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_STATUSES}>All statuses</SelectItem>
-                    <SelectItem value="paid">Paid</SelectItem>
-                    <SelectItem value="unpaid">Unpaid</SelectItem>
-                    <SelectItem value="void">Void</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b bg-gray-50/50">
-                    <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Invoice ID</th>
-                    <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Organization</th>
-                    <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Amount</th>
-                    <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Status</th>
-                    <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Date</th>
-                    <th className="px-6 py-4 text-left text-sm font-medium text-gray-500">Due Date</th>
-                    <th className="px-6 py-4 text-right text-sm font-medium text-gray-500">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {isLoadingInvoices ? (
-                    <>
-                      {[...Array(5)].map((_, index) => (
-                        <tr key={index} className="border-b last:border-0">
-                          {[...Array(7)].map((__, colIndex) => (
-                            <td key={colIndex} className="px-6 py-4">
-                              <div className="h-4 bg-gray-200 rounded animate-pulse" />
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                    </>
-                  ) : (
-                    <>
-                      {invoices.map((invoice) => {
-                        const url = safeUrl(invoice.pdf_url) ?? safeUrl(invoice.hosted_invoice_url);
-                        return (
-                          <tr key={invoice.id} className="border-b last:border-0 hover:bg-gray-50/50 transition-colors">
-                            <td className="px-6 py-4 text-sm font-medium text-gray-900">{invoice.id}</td>
-                            <td className="px-6 py-4 text-sm text-gray-900">{invoice.agency_name ?? "—"}</td>
-                            <td className="px-6 py-4 text-sm font-medium text-gray-900">
-                              {formatMoney(invoice.amount, invoice.currency)}
-                            </td>
-                            <td className="px-6 py-4">
-                              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                invoiceStatusClass[invoice.status?.toLowerCase()] ?? "bg-gray-100 text-gray-800"
-                              }`}>
-                                {humanize(invoice.status)}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 text-sm text-gray-900">
-                              {formatDate(invoice.date_issued ?? invoice.created_at)}
-                            </td>
-                            <td className="px-6 py-4 text-sm text-gray-900">{formatDate(invoice.due_date)}</td>
-                            <td className="px-6 py-4 text-right">
-                              {url ? (
-                                <Button asChild variant="ghost" size="sm">
-                                  <a href={url} target="_blank" rel="noopener noreferrer">Download</a>
-                                </Button>
-                              ) : (
-                                <Button variant="ghost" size="sm" disabled>Download</Button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {invoices.length === 0 && (
-                        <tr>
-                          <td colSpan={7}>
-                            <div className="h-[360px] flex flex-col items-center justify-center">
-                              <Image
-                                width={120}
-                                height={120}
-                                alt="Empty"
-                                src="/EmptyNotification.svg"
-                                className="opacity-90"
-                              />
-                              <p className="mt-4 font-medium">
-                                {invoicesError ? "Could not load invoices." : "No invoices found."}
-                              </p>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
-            <div className="pb-6">
-              <Pagination
-                currentPage={invoicePage}
-                totalPages={getTotalPages(invoicesData, invoicePage)}
-                onPageChange={setInvoicePage}
-              />
-            </div>
-          </Card>
+          <Invoices />
+        </TabsContent>
+
+        <TabsContent value="transactions">
+          <Transactions />
         </TabsContent>
       </Tabs>
 
@@ -389,6 +240,8 @@ export default function SubscriptionsPage() {
         open={isCreatePlanOpen}
         onOpenChange={setIsCreatePlanOpen}
       />
+
+      {isCreateInvoiceOpen && <CreateInvoice onClose={() => setIsCreateInvoiceOpen(false)} />}
 
       <EditSubscription
         open={isEditPlanOpen}

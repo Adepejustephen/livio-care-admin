@@ -233,8 +233,34 @@ export interface Plan {
   features: PlanFeature[];
 }
 
+export interface Transaction {
+  id: string;
+  agency: string | null;
+  agency_name: string | null;
+  invoice: string | null;
+  stripe_id: string;
+  kind: string;
+  status: string;
+  amount: string;
+  currency: string;
+  reference: string;
+  description: string;
+  occurred_at: string;
+  updated_at: string;
+}
+
+export interface Refund {
+  id: string;
+  status: string;
+}
+
 export interface Invoice {
   id: string;
+  stripe_invoice_id?: string;
+  billed_plan_name?: string;
+  attempt_count?: number;
+  payment_failed_at?: string | null;
+  last_payment_error?: string;
   agency: string;
   agency_name: string;
   amount: string;
