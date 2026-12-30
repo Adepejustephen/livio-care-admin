@@ -39,7 +39,7 @@ export function CustomSideDialog({
               </button>
               )}
             </div>
-                    <div className="space-y-6 max-h-[500px] overflow-y-auto p-6">
+                    <div className="space-y-6 max-h-[calc(100vh-130px)] overflow-y-auto p-6">
                         {children}
                     </div>
                 </div>

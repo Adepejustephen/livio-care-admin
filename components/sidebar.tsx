@@ -9,6 +9,7 @@ import {
   Users,
   MessageSquare,
   FileText,
+  History,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -21,6 +22,7 @@ const menuItems = [
   { icon: Users, label: "Organization", href: "/organization" },
   { icon: MessageSquare, label: "Members", href: "/members" },
   { icon: FileText, label: "Subscription", href: "/subscription" },
+  { icon: History, label: "Audit Logs", href: "/audit-logs" },
   { icon: Settings, label: "Settings", href: "/settings" },
 ];
 
@@ -37,7 +39,7 @@ export default function Sidebar({ className, onClose }: SidebarProps) {
   // const isHRActive = humanResourcesItems.some(item => pathname === item.href);
   
   return (
-    <aside className={cn("w-[200px] pt-6 bg-white border-r border-[#E5E7EB] h-screen sticky top-0 flex-col left-0 hidden md:flex", className)}>
+    <aside className={cn("w-[200px] shrink-0 pt-6 bg-white border-r border-[#E5E7EB] h-screen sticky top-0 flex-col left-0 hidden md:flex", className)}>
       <div className="px-4 flex items-center mb-6">
         <Image
           src="/logo.svg"

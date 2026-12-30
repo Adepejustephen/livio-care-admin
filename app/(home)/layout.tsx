@@ -33,7 +33,7 @@ export default function AppLayout({
   return (
     <div className="flex min-h-screen bg-[#F9FAFB]">
       <Sidebar />
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         <Navbar />
         <main>{children}</main>
       </div>

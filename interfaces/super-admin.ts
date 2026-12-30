@@ -54,6 +54,21 @@ export interface PlanRevenueRow {
   invoice_count: number;
 }
 
+export interface AuditLog {
+  id: string;
+  actor: number | string | null;
+  actor_email: string | null;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  agency: string | null;
+  agency_name: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  ip_address: string | null;
+  created_at: string;
+}
+
 export interface AgencyAnalytics {
   total_agencies: number;
   total_active_agencies: number;
