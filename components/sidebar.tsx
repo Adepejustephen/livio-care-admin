@@ -10,6 +10,7 @@ import {
   MessageSquare,
   FileText,
   History,
+  Megaphone,
   Settings,
   LogOut,
 } from "lucide-react";
@@ -22,6 +23,7 @@ const menuItems = [
   { icon: Users, label: "Organization", href: "/organization" },
   { icon: MessageSquare, label: "Members", href: "/members" },
   { icon: FileText, label: "Subscription", href: "/subscription" },
+  { icon: Megaphone, label: "Announcements", href: "/announcements" },
   { icon: History, label: "Audit Logs", href: "/audit-logs" },
   { icon: Settings, label: "Settings", href: "/settings" },
 ];

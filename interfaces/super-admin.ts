@@ -69,6 +69,27 @@ export interface AuditLog {
   created_at: string;
 }
 
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  status: string;
+  audience: string;
+  agencies: string[];
+  publish_at: string | null;
+  expires_at: string | null;
+  created_by: number | string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type AnnouncementPayload = Partial<
+  Pick<
+    Announcement,
+    "title" | "body" | "status" | "audience" | "agencies" | "publish_at" | "expires_at"
+  >
+>;
+
 export interface AgencyAnalytics {
   total_agencies: number;
   total_active_agencies: number;
