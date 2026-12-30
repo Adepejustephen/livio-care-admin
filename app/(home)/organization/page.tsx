@@ -21,6 +21,7 @@ import { CustomDialog } from "@/components/ui/custom-dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { useCan } from "@/hooks/useCan";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
 import { useQueryClient } from "@tanstack/react-query";
@@ -82,6 +83,8 @@ function KpiCard({
 
 export default function OrganizationPage() {
   const queryClient = useQueryClient();
+  const can = useCan();
+  const canManage = can("manage_agencies");
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [search, setSearch] = useState("");
@@ -187,9 +190,11 @@ export default function OrganizationPage() {
         </div>
         <div className="flex flex-col md:flex-row items-center gap-2 w-full md:w-auto">
           <ExportOrganizations search={search} start={filters.start_date} end={filters.end_date} />
-          <Button className="bg-primary text-white rounded-sm w-full md:w-auto" onClick={() => setAddOpen(true)}>
-            + Add Organization
-          </Button>
+          {canManage && (
+            <Button className="bg-primary text-white rounded-sm w-full md:w-auto" onClick={() => setAddOpen(true)}>
+              + Add Organization
+            </Button>
+          )}
         </div>
       </div>
 
@@ -283,33 +288,41 @@ export default function OrganizationPage() {
                           <DropdownMenuItem onClick={() => openView(org.id)}>
                             <Eye className="w-4 h-4 mr-2" /> View
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => openEdit(org.id)}>
-                            <Pencil className="w-4 h-4 mr-2" /> Update
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => setPanel({ type: "users", org })}>
-                            <Users className="w-4 h-4 mr-2" /> Users
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => setPanel({ type: "subscription", org })}>
-                            <CreditCard className="w-4 h-4 mr-2" /> Subscription
-                          </DropdownMenuItem>
+                          {canManage && (
+                            <DropdownMenuItem onClick={() => openEdit(org.id)}>
+                              <Pencil className="w-4 h-4 mr-2" /> Update
+                            </DropdownMenuItem>
+                          )}
+                          {can("manage_organization_users") && (
+                            <DropdownMenuItem onClick={() => setPanel({ type: "users", org })}>
+                              <Users className="w-4 h-4 mr-2" /> Users
+                            </DropdownMenuItem>
+                          )}
+                          {can("manage_plans") && (
+                            <DropdownMenuItem onClick={() => setPanel({ type: "subscription", org })}>
+                              <CreditCard className="w-4 h-4 mr-2" /> Subscription
+                            </DropdownMenuItem>
+                          )}
                           {/* Status can read "inactive" for reasons other than
                               suspension, so inactive agencies get both actions. */}
-                          {!isSuspended(org) && (
+                          {canManage && !isSuspended(org) && (
                             <DropdownMenuItem onClick={() => setSuspension({ org, suspend: true })}>
                               <PauseCircle className="w-4 h-4 mr-2" /> Suspend
                             </DropdownMenuItem>
                           )}
-                          {(org.is_suspended ?? org.status?.toLowerCase() !== "active") && (
+                          {canManage && (org.is_suspended ?? org.status?.toLowerCase() !== "active") && (
                             <DropdownMenuItem onClick={() => setSuspension({ org, suspend: false })}>
                               <PlayCircle className="w-4 h-4 mr-2" /> Unsuspend
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() => setPanel({ type: "delete", org })}
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" /> Delete
-                          </DropdownMenuItem>
+                          {canManage && (
+                            <DropdownMenuItem
+                              className="text-red-600"
+                              onClick={() => setPanel({ type: "delete", org })}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" /> Delete
+                            </DropdownMenuItem>
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>

@@ -24,11 +24,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Plus, MoreVertical, Eye, Trash2 } from "lucide-react";
+import { Search, Plus, MoreVertical, Eye, Pencil, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import AddRole from "@/components/members/addRole";
 import SendInvite from "@/components/members/sendInvite";
 import { MemberDetails } from "@/components/members/memberDetails";
+import EditMember from "@/components/members/editMember";
 import RoleList from "@/components/members/roleList";
 import RoleDetails from "@/components/members/roleDetails";
 import EditRole from "@/components/members/editRole";
@@ -101,6 +102,7 @@ export default function MembersPage() {
   const [addRoleOpen, setAddRoleOpen] = useState(false);
   const [sendInviteOpen, setSendInviteOpen] = useState(false);
   const [viewedMemberId, setViewedMemberId] = useState<string | null>(null);
+  const [editedMember, setEditedMember] = useState<Member | null>(null);
   const [viewedRole, setViewedRole] = useState<Role | null>(null);
   const [editedRoleId, setEditedRoleId] = useState<string | null>(null);
   const [viewedInvite, setViewedInvite] = useState<Invitation | null>(null);
@@ -304,13 +306,16 @@ export default function MembersPage() {
         <div className="text-right">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Member actions">
+              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${row.original.full_name}`}>
                 <MoreVertical className="w-4 h-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem onClick={() => setViewedMemberId(row.original.id)}>
                 <Eye className="w-4 h-4 mr-2" /> View
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setEditedMember(row.original)}>
+                <Pencil className="w-4 h-4 mr-2" /> Edit
               </DropdownMenuItem>
               <DropdownMenuItem
                 onClick={() => setPendingAction({ type: "member", item: row.original })}
@@ -485,7 +490,17 @@ export default function MembersPage() {
       </Card>
 
       {viewedMemberId && (
-        <MemberDetails memberId={viewedMemberId} onClose={() => setViewedMemberId(null)} />
+        <MemberDetails
+          memberId={viewedMemberId}
+          onClose={() => setViewedMemberId(null)}
+          onEdit={(member) => {
+            setEditedMember(member);
+            setViewedMemberId(null);
+          }}
+        />
+      )}
+      {editedMember && (
+        <EditMember member={editedMember} onClose={() => setEditedMember(null)} />
       )}
       {viewedRole && (
         <RoleDetails

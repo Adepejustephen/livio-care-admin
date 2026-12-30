@@ -3,10 +3,12 @@
 
 import  Sidebar  from "@/components/sidebar";
 import Navbar from "@/components/navbar";
-import { useRouter} from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import EmptyComponent from "@/components/ui/EmptyComponent";
 import PageLoader from "@/components/ui/page-loader";
 import { useAuthenticated } from "@/hooks/useAuthentication";
-import { useReady } from "@/store";
+import { canOpen, getHomePage } from "@/lib/permissions";
+import { useReady, useUser } from "@/store";
 import { useEffect } from "react";
 
 
@@ -18,15 +20,23 @@ export default function AppLayout({
   const ready = useReady();
   const router = useRouter();
   const isAuth = useAuthenticated();
+  const user = useUser();
+  const pathname = usePathname();
 
   useEffect(() => {
     // Decide only once the session cookie has been checked
     if (ready && !isAuth) router.replace("/login");
   }, [ready, isAuth, router]);
 
+  // Login always leads to the dashboard, which not every role can open
+  const redirecting = isAuth && pathname === "/dashboard" && !canOpen(user, pathname);
+  useEffect(() => {
+    if (redirecting) router.replace(getHomePage(user));
+  }, [redirecting, user, router]);
+
 
   // Never render pages without a session, or they would send tokenless requests
-  if (!isAuth) {
+  if (!isAuth || redirecting) {
     return <PageLoader />;
   }
 
@@ -35,7 +45,18 @@ export default function AppLayout({
       <Sidebar />
       <div className="flex-1 min-w-0">
         <Navbar />
-        <main>{children}</main>
+        <main>
+          {canOpen(user, pathname) ? (
+            children
+          ) : (
+            <div className="py-20">
+              <EmptyComponent
+                variant="primary"
+                text="Your role does not include access to this page."
+              />
+            </div>
+          )}
+        </main>
       </div>
     </div>
   );

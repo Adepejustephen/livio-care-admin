@@ -4,38 +4,6 @@ interface Agency {
     agency_type: "supported" | string;
 }
 
-type Privilege = 
-    | "add_caregiver"
-    | "edit_caregiver"
-    | "view_roles"
-    | "edit_visit"
-    | "delete_team_member"
-    | "delete_caregiver"
-    | "edit_own_profile"
-    | "assign_privileges"
-    | "invite_team_member"
-    | "edit_client"
-    | "view_agency_settings"
-    | "delete_visit"
-    | "delete_client"
-    | "view_own_profile"
-    | "delete_agency"
-    | "view_caregivers"
-    | "manage_billing"
-    | "view_clients"
-    | "send_message"
-    | "add_client"
-    | "create_visit"
-    | "assign_admin_role"
-    | "view_schedule"
-    | "edit_team_member"
-    | "view_team_members"
-    | "view_privileges"
-    | "edit_roles"
-    | "view_financial_reports"
-    | "edit_agency_settings"
-    | "view_resources";
-
 interface User {
     id: string;
     email: string;
@@ -46,7 +14,8 @@ interface User {
     role_type?: null | string;
     agency?: Agency;
     role?: string;
-    priviledges?: Privilege[];
+    /** Names of the privileges of their role. */
+    priviledges?: string[];
     profile_picture: string | null;
     requires_2fa?: boolean;
 }

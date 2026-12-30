@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 // import { IoReceiptOutline } from "react-icons/io5";
 import { useLogout } from "@/hooks/useLogout";
+import { canOpen } from "@/lib/permissions";
+import { useUser } from "@/store";
 
 
 const menuItems = [
@@ -38,6 +40,7 @@ interface SidebarProps {
 export default function Sidebar({ className, onClose }: SidebarProps) {
   const pathname = usePathname();
   const logout = useLogout();
+  const user = useUser();
   // const [isHRExpanded, setIsHRExpanded] = useState(true);
   
   // const isHRActive = humanResourcesItems.some(item => pathname === item.href);
@@ -56,7 +59,7 @@ export default function Sidebar({ className, onClose }: SidebarProps) {
       </div>
 
       <nav className="flex-1 py-3 gap-1 flex flex-col overflow-y-auto custom-scrollbar">
-        {menuItems.map((item, index) => {
+        {menuItems.filter(({ href }) => canOpen(user, href)).map((item, index) => {
          
           return (
             <Link

@@ -6,7 +6,7 @@ import useCustomQuery from '@/hooks/useCustomQuery'
 import type { Member } from '@/interfaces/super-admin'
 import { formatDate } from '@/lib/superAdmin'
 
-export const MemberDetails = ({ memberId, onClose }: { memberId: string, onClose: () => void }) => {
+export const MemberDetails = ({ memberId, onClose, onEdit }: { memberId: string, onClose: () => void, onEdit: (member: Member) => void }) => {
   const { data: member, isError } = useCustomQuery<Member>(
     { url: `super-admin/members/${memberId}/` },
     { queryKey: ["members", "details", memberId] }
@@ -60,9 +60,16 @@ export const MemberDetails = ({ memberId, onClose }: { memberId: string, onClose
         </>
       )}
 
-      <Button variant="outline" className="rounded-lg border-primary text-primary" onClick={onClose}>
-        Close
-      </Button>
+      <div className="flex items-center justify-between">
+        <Button variant="outline" className="rounded-lg border-primary text-primary" onClick={onClose}>
+          Close
+        </Button>
+        {member && (
+          <Button className="rounded-lg" onClick={() => onEdit(member)}>
+            Edit
+          </Button>
+        )}
+      </div>
     </CustomSideDialog>
   )
 }

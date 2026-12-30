@@ -13,6 +13,7 @@ import { CreateSubscription } from "@/components/subscription/createSubscription
 import { EditSubscription } from "@/components/subscription/editSubscription";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import useMutate from "@/hooks/useMutate";
+import { useCan } from "@/hooks/useCan";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/apiError";
@@ -35,6 +36,9 @@ export default function SubscriptionsPage() {
   const [planToDelete, setPlanToDelete] = useState<Plan | null>(null);
 
   const queryClient = useQueryClient();
+  const can = useCan();
+  const canManagePlans = can("manage_plans");
+  const canManageBilling = can("manage_billing");
 
   const [planPage, setPlanPage] = useState(1);
 
@@ -84,20 +88,24 @@ export default function SubscriptionsPage() {
             >
               Plans
             </TabsTrigger>
-            <TabsTrigger
-              value="invoices"
-              className="border-0 rounded-none data-[state=active]:border-b-2  data-[state=active]:border-[#590054] data-[state=active]:text-[#590054] data-[state=active]:shadow-none px-4 py-3 text-base font-bold text-gray-500 "
-            >
-              Invoices
-            </TabsTrigger>
-            <TabsTrigger
-              value="transactions"
-              className="border-0 rounded-none data-[state=active]:border-b-2  data-[state=active]:border-[#590054] data-[state=active]:text-[#590054] data-[state=active]:shadow-none px-4 py-3 text-base font-bold text-gray-500 "
-            >
-              Transactions
-            </TabsTrigger>
+            {canManageBilling && (
+              <>
+                <TabsTrigger
+                  value="invoices"
+                  className="border-0 rounded-none data-[state=active]:border-b-2  data-[state=active]:border-[#590054] data-[state=active]:text-[#590054] data-[state=active]:shadow-none px-4 py-3 text-base font-bold text-gray-500 "
+                >
+                  Invoices
+                </TabsTrigger>
+                <TabsTrigger
+                  value="transactions"
+                  className="border-0 rounded-none data-[state=active]:border-b-2  data-[state=active]:border-[#590054] data-[state=active]:text-[#590054] data-[state=active]:shadow-none px-4 py-3 text-base font-bold text-gray-500 "
+                >
+                  Transactions
+                </TabsTrigger>
+              </>
+            )}
           </TabsList>
-          {activeTab !== "transactions" && (
+          {(activeTab === "invoices" || (activeTab === "plans" && canManagePlans)) && (
             <div className="pb-2 md:pb-0">
               <Button
                 className="bg-[#590054] hover:bg-[#590054]/90 text-white rounded-md px-6"
@@ -127,29 +135,34 @@ export default function SubscriptionsPage() {
                 <Plus className="w-8 h-8 text-[#590054]" />
               </div>
               <h3 className="text-xl font-bold text-gray-900 mb-2">No Subscription Plans</h3>
-              <p className="text-gray-500 max-w-sm mb-8">
-                
-                You haven&apos;t created any subscription plans yet. Get started by creating your first plan.
-              </p>
-              <Button 
-                className="bg-[#590054] hover:bg-[#590054]/90 text-white rounded-md px-6"
-                onClick={() => setIsCreatePlanOpen(true)}
-              >
-                Create Plan
-              </Button>
+              {canManagePlans && (
+                <>
+                  <p className="text-gray-500 max-w-sm mb-8">
+                    You haven&apos;t created any subscription plans yet. Get started by creating your first plan.
+                  </p>
+                  <Button 
+                    className="bg-[#590054] hover:bg-[#590054]/90 text-white rounded-md px-6"
+                    onClick={() => setIsCreatePlanOpen(true)}
+                  >
+                    Create Plan
+                  </Button>
+                </>
+              )}
             </div>
           ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {plans.map((plan) => (
               <Card key={plan.id} className="p-8 border border-gray-200 shadow-none rounded-[24px] flex flex-col items-center text-center relative">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="absolute top-4 right-4 text-gray-400 hover:text-red-500 hover:bg-red-50"
-                  onClick={() => setPlanToDelete(plan)}
-                >
-                  <Trash2 className="w-5 h-5" />
-                </Button>
+                {canManagePlans && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="absolute top-4 right-4 text-gray-400 hover:text-red-500 hover:bg-red-50"
+                    onClick={() => setPlanToDelete(plan)}
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </Button>
+                )}
                 <h3 className="text-lg font-bold text-gray-900 mb-2">{humanize(plan.name)}</h3>
                 <div className="flex items-baseline mb-4">
                   <span className="text-4xl font-bold text-[#590054]">{formatMoney(plan.price)}</span>
@@ -176,13 +189,15 @@ export default function SubscriptionsPage() {
                   ))}
                 </ul>
                 
-                <Button 
-                  variant="outline" 
-                  className="w-full border-[#590054] text-[#590054] hover:bg-purple-50 mt-auto py-5 font-bold my-10"
-                  onClick={() => handleEditPlan(plan)}
-                > 
-                  Edit plan
-                </Button>
+                {canManagePlans && (
+                  <Button 
+                    variant="outline" 
+                    className="w-full border-[#590054] text-[#590054] hover:bg-purple-50 mt-auto py-5 font-bold my-10"
+                    onClick={() => handleEditPlan(plan)}
+                  > 
+                    Edit plan
+                  </Button>
+                )}
               </Card>
             ))}
           </div>

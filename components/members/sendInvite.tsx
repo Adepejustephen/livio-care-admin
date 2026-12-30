@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import useCustomQuery from "@/hooks/useCustomQuery";
+import { useCan } from "@/hooks/useCan";
 import useMutate from "@/hooks/useMutate";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -25,6 +26,7 @@ export default function SendInvite({ add, setAdd }: SendInviteProps) {
   const [role, setRole] = useState<string>("");
 
   const queryClient = useQueryClient();
+  const can = useCan();
   const { data: rolesRes, isPending: loadingRoles } = useCustomQuery<Paginated<Role>>(
     { url: "super-admin/roles/", config: { params: { page_size: 100 } } },
     { queryKey: ["roles", "options"] }
@@ -97,7 +99,13 @@ export default function SendInvite({ add, setAdd }: SendInviteProps) {
             </SelectTrigger>
             <SelectContent>
               {roles.map((r) => (
-                <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                <SelectItem
+                  key={r.id}
+                  value={r.id}
+                  disabled={!can(...(r.priviledges ?? []).map((p) => p.name))}
+                >
+                  {r.name}
+                </SelectItem>
               ))}
             </SelectContent>
           </Select>

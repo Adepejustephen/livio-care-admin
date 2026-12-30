@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import useCustomQuery from "@/hooks/useCustomQuery";
+import { useCan } from "@/hooks/useCan";
 import useMutate from "@/hooks/useMutate";
 import { toast } from "sonner";
 import { getApiErrorMessage } from "@/lib/apiError";
@@ -20,6 +21,8 @@ interface EditRoleProps {
 }
 
 export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
+  // Members cannot give out privileges they do not have
+  const can = useCan();
   const [roleName, setRoleName] = useState("");
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -148,7 +151,9 @@ export default function EditRole({ edit, setEdit, roleId }: EditRoleProps) {
                 </div>
 
                 <Checkbox
+                  aria-label={perm.name}
                   checked={!!selected[perm.id]}
+                  disabled={!can(perm.name)}
                   onCheckedChange={() => togglePerm(perm.id)}
                   className="w-5 h-5 border-[#E5E7EB] bg-white"
                 />

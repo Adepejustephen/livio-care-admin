@@ -27,6 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useCan } from "@/hooks/useCan";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import type { DashboardAnalytics, RevenueChartData } from "@/interfaces/super-admin";
 import { REPORTS } from "@/lib/reports";
@@ -56,6 +57,7 @@ function Change({ value, suffix = "" }: { value?: number; suffix?: string }) {
 }
 
 export default function DashboardPage() {
+  const can = useCan();
   const [year, setYear] = useState(String(CURRENT_YEAR));
 
   const {
@@ -134,7 +136,7 @@ export default function DashboardPage() {
         </StatCard>
       </div>
 
-      <BillingSummary />
+      {can("manage_billing") && <BillingSummary />}
 
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h2 className="font-semibold">Reports</h2>

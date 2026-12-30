@@ -20,6 +20,7 @@ interface SessionUser {
   first_name: string;
   last_name: string;
   role: string;
+  priviledges: string[];
   profile_picture: null;
 }
 
@@ -29,6 +30,7 @@ interface ApiMember {
   first_name: string;
   last_name: string;
   role_name: string;
+  role_permissions?: { name: string }[];
 }
 
 interface Session {
@@ -163,6 +165,7 @@ const verifyOtp = async (req: NextRequest) => {
     last_name: user.last_name,
     // The API's own `role` is an id
     role: user.role_name,
+    priviledges: (user.role_permissions ?? []).map(({ name }) => name),
     profile_picture: null,
   };
   return writeSession(
@@ -174,7 +177,8 @@ const verifyOtp = async (req: NextRequest) => {
 
 const refresh = async (req: NextRequest) => {
   const session = readSession(req);
-  if (!session) return clearSession(req, json({ data: null }));
+  // A session from before privileges were stored has to sign in again
+  if (!session?.user.priviledges) return clearSession(req, json({ data: null }));
 
   const res = await refreshAccess(req, session.refresh);
   if (res.access) {

@@ -9,6 +9,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useCan } from "@/hooks/useCan";
 import { useExportFile } from "@/hooks/useExportFile";
 import type { ReportType } from "@/lib/reports";
 
@@ -23,6 +24,8 @@ interface ExportReportsProps {
 
 export default function ExportReports({ title, reports, params }: ExportReportsProps) {
   const { mutate, isPending } = useExportFile();
+  const can = useCan();
+  if (!can("export_reports")) return null;
 
   return (
     <DropdownMenu>
