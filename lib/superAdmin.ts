@@ -1,4 +1,5 @@
-import { format } from "date-fns";
+import { format, formatDistanceToNowStrict } from "date-fns";
+import { formatAction } from "@/lib/activity";
 import type { Paginated } from "@/interfaces/super-admin";
 
 /**
@@ -36,6 +37,23 @@ export const formatMoney = (
   } catch {
     return `${value} ${currency}`;
   }
+};
+
+export const MONTHS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/** Twelve totals from report rows. Reads the month as written, whatever the local time zone. */
+export const sumByMonth = <T extends { period: string }>(
+  rows: T[] | undefined,
+  value: (row: T) => number
+): number[] => {
+  const totals = Array<number>(12).fill(0);
+  for (const row of rows ?? []) {
+    const index = Number(row.period.slice(5, 7)) - 1;
+    if (index in totals) totals[index] += Number(value(row)) || 0;
+  }
+  return totals;
 };
 
 /** "no_of_caregivers" -> "No of caregivers" */
@@ -113,26 +131,57 @@ export const parsePlanDistribution = (raw: unknown): PlanShare[] => {
 
 export interface Activity {
   title: string;
+  /** The organization or record it happened to. */
+  subject: string;
   description: string;
   actor: string;
   picture: string | null;
   timestamp: string | null;
 }
 
-const asText = (value: unknown): string => (typeof value === "string" ? value : "");
+const asText = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
+
+const nameOf = (value: unknown): string => {
+  if (!isObject(value)) return asText(value);
+  const fullName = [asText(value.first_name), asText(value.last_name)].filter(Boolean).join(" ");
+  return asText(pick(value, ["full_name", "name", "agency_name"])) || fullName || asText(value.email);
+};
+
+const isId = (text: string) => /^(\d+|[\da-f]{8}-[\da-f-]{27})$/i.test(text);
 
 export const parseActivities = (raw: unknown): Activity[] =>
   (findArray(raw, ["activities", "recent_activities", "recent_activity"]) ?? [])
     .filter(isObject)
     .map((item) => {
       const by = pick(item, ["performed_by", "user", "actor"]);
+      const actor = [by, item.performed_by_name, item.actor_name, item.actor_email, item.user_email]
+        .map(nameOf)
+        .find((name) => name && !isId(name));
+      const subject = [item.agency_name, item.agency, item.target_name]
+        .map(nameOf)
+        .find((name) => name && !isId(name));
+
+      const code = asText(pick(item, ["action", "title", "activity_type", "type"]));
+      const details = asText(pick(item, ["description", "message", "details"]));
+      // Some codes arrive in the description. Raw data is of no use to a reader.
+      const description = /^[[{]/.test(details) ? "" : formatAction(details);
+      const title = formatAction(code) || description || "Activity";
       return {
-        title: humanize(asText(pick(item, ["action", "title", "activity_type", "type"]))) || "Activity",
-        description: asText(pick(item, ["description", "message", "details"])),
-        actor: isObject(by)
-          ? asText(pick(by, ["full_name", "name", "email"]))
-          : asText(by) || asText(item.performed_by_name) || asText(item.agency_name),
+        title,
+        subject: subject && !description.includes(subject) ? subject : "",
+        description: description === title ? "" : description,
+        actor: actor ?? "",
         picture: isObject(by) ? asText(by.profile_picture) || null : null,
         timestamp: asText(pick(item, ["timestamp", "created_at", "date"])) || null,
       };
     });
+
+/** "5 minutes ago", or the date once it is more than a week old. */
+export const formatTimeAgo = (value: string | null): string => {
+  const time = value ? Date.parse(value) : NaN;
+  if (Number.isNaN(time)) return "";
+  const age = Date.now() - time;
+  if (age < 60_000) return "Just now";
+  if (age > 7 * 24 * 60 * 60_000) return formatDate(value, "d MMM yyyy");
+  return formatDistanceToNowStrict(time, { addSuffix: true });
+};

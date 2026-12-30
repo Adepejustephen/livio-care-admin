@@ -1,8 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { IoIosNotificationsOutline } from "react-icons/io";
-import { Card } from "@/components/ui/card";
+import { Building2, CircleCheck, HeartHandshake, Wallet } from "lucide-react";
+import BillingSummary from "@/components/dashboard/billing-summary";
+import ExportReports from "@/components/dashboard/export-reports";
+import GrowthChart from "@/components/dashboard/growth-chart";
+import { Panel } from "@/components/dashboard/panel";
+import PlanRevenue from "@/components/dashboard/plan-revenue";
+import { StatCard } from "@/components/dashboard/stat-card";
 import {
   Bar,
   BarChart,
@@ -27,6 +32,7 @@ import type { DashboardAnalytics, RevenueChartData } from "@/interfaces/super-ad
 import {
   formatDate,
   formatMoney,
+  formatTimeAgo,
   humanize,
   parseActivities,
   parsePlanDistribution,
@@ -48,47 +54,6 @@ function Change({ value, suffix = "" }: { value?: number; suffix?: string }) {
   );
 }
 
-function StatCard({
-  label,
-  value,
-  bg,
-  loading,
-  children,
-}: {
-  label: string;
-  value: React.ReactNode;
-  bg: string;
-  loading: boolean;
-  children?: React.ReactNode;
-}) {
-  return (
-    <Card className="px-4 py-6 shadow border-gray-100" style={{ backgroundColor: bg }}>
-      <div className="flex items-center gap-2 text-sm font-medium mb-2">
-        <div className="rounded-full p-1 bg-[#FFDFDF]">
-          <IoIosNotificationsOutline color="#F63636" />
-        </div>
-        {label}
-      </div>
-      {loading ? (
-        <div className="h-8 bg-gray-200 rounded animate-pulse" />
-      ) : (
-        <>
-          <p className="text-2xl font-semibold">{value}</p>
-          {children}
-        </>
-      )}
-    </Card>
-  );
-}
-
-function PanelMessage({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="h-[300px] flex items-center justify-center text-sm text-gray-500">
-      {children}
-    </div>
-  );
-}
-
 export default function DashboardPage() {
   const [year, setYear] = useState(String(CURRENT_YEAR));
 
@@ -100,40 +65,29 @@ export default function DashboardPage() {
     { url: "super-admin/dashboard/analytics/" },
     { queryKey: ["dashboard", "analytics"] }
   );
-  const {
-    data: chart,
-    isLoading: loadingChart,
-    isError: chartError,
-  } = useCustomQuery<RevenueChartData>(
+  const chartQuery = useCustomQuery<RevenueChartData>(
     { url: "super-admin/dashboard/revenue-chart/", config: { params: { year } } },
     { queryKey: ["dashboard", "revenue-chart", year] }
   );
-  const {
-    data: planData,
-    isLoading: loadingPlans,
-    isError: plansError,
-  } = useCustomQuery<unknown>(
+  const planQuery = useCustomQuery<unknown>(
     { url: "super-admin/dashboard/plan-distribution/" },
     { queryKey: ["dashboard", "plan-distribution"] }
   );
-  const {
-    data: activityData,
-    isLoading: loadingActivity,
-    isError: activityError,
-  } = useCustomQuery<unknown>(
+  const activityQuery = useCustomQuery<unknown>(
     { url: "super-admin/dashboard/recent-activities/" },
     { queryKey: ["dashboard", "recent-activities"] }
   );
 
+  const chart = chartQuery.data;
   const revenue = (chart?.months ?? []).map((month, i) => ({
     month,
     revenue: Number(chart?.revenue?.[i] ?? 0),
   }));
-  const plans = parsePlanDistribution(planData).map((p) => ({
+  const plans = parsePlanDistribution(planQuery.data).map((p) => ({
     ...p,
     name: humanize(p.name),
   }));
-  const activities = parseActivities(activityData);
+  const activities = parseActivities(activityQuery.data);
   const stat = (value: React.ReactNode) => (analyticsError ? "—" : value);
 
   return (
@@ -141,6 +95,7 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           label="Total Revenue"
+          icon={Wallet}
           value={stat(formatMoney(analytics?.total_revenue))}
           bg="#FCF6FF"
           loading={loadingAnalytics}
@@ -149,6 +104,7 @@ export default function DashboardPage() {
         </StatCard>
         <StatCard
           label="Active Organizations"
+          icon={CircleCheck}
           value={stat(analytics?.total_active_agencies ?? 0)}
           bg="#FFF6F6"
           loading={loadingAnalytics}
@@ -157,6 +113,7 @@ export default function DashboardPage() {
         </StatCard>
         <StatCard
           label="Total Organizations"
+          icon={Building2}
           value={stat(analytics?.total_agencies ?? 0)}
           bg="#F6F9FF"
           loading={loadingAnalytics}
@@ -165,6 +122,7 @@ export default function DashboardPage() {
         </StatCard>
         <StatCard
           label="Total Active Caregivers"
+          icon={HeartHandshake}
           value={stat(analytics?.total_active_caregivers ?? 0)}
           bg="#EEFFF5"
           loading={loadingAnalytics}
@@ -175,113 +133,120 @@ export default function DashboardPage() {
         </StatCard>
       </div>
 
-      <div className="grid md:grid-cols-2 grid-cols-1 gap-6">
-        <Card className="md:col-span-2 p-4 ">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="text-sm font-medium">Revenue Overview</h2>
-            <Select value={year} onValueChange={setYear}>
-              <SelectTrigger className="w-28 h-9" aria-label="Revenue year">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {YEARS.map((y) => (
-                  <SelectItem key={y} value={y}>
-                    {y}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {loadingChart ? (
-            <div className="h-[360px] bg-gray-100 rounded animate-pulse" />
-          ) : chartError ? (
-            <PanelMessage>Could not load revenue.</PanelMessage>
-          ) : (
-            <ChartContainer
-              config={{ revenue: { label: "Revenue ($)", color: "#6F2DA8" } }}
-              className="h-[360px] w-full"
-            >
-              <LineChart data={revenue}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: 8 }} />
-                <Line
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="var(--color-revenue)"
-                  strokeWidth={2}
-                  dot={false}
-                />
-              </LineChart>
-            </ChartContainer>
-          )}
-        </Card>
+      <BillingSummary />
 
-        <Card className="p-6">
-          <h2 className="font-semibold mb-6">Plan Distribution</h2>
-          {loadingPlans ? (
-            <div className="h-[300px] bg-gray-100 rounded animate-pulse" />
-          ) : plansError ? (
-            <PanelMessage>Could not load plan distribution.</PanelMessage>
-          ) : plans.length === 0 ? (
-            <PanelMessage>No plan data yet</PanelMessage>
-          ) : (
-            <ChartContainer
-              config={{ count: { label: "Organizations", color: "#6F2DA8" } }}
-              className="h-[300px] w-full"
-            >
-              <BarChart data={plans}>
-                <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                <YAxis allowDecimals={false} axisLine={false} tickLine={false} />
-                <ChartTooltip content={<ChartTooltipContent />} />
-                <Bar
-                  dataKey="count"
-                  fill="var(--color-count)"
-                  radius={[4, 4, 0, 0]}
-                  maxBarSize={56}
-                />
-              </BarChart>
-            </ChartContainer>
-          )}
-        </Card>
-
-        <Card className="p-6">
-          <h2 className="font-semibold mb-6">Recent Activity</h2>
-          {loadingActivity ? (
-            <div className="h-[300px] bg-gray-100 rounded animate-pulse" />
-          ) : activityError ? (
-            <PanelMessage>Could not load recent activity.</PanelMessage>
-          ) : activities.length === 0 ? (
-            <PanelMessage>No recent activity</PanelMessage>
-          ) : (
-            <div className="space-y-4 max-h-[400px] overflow-y-auto custom-scrollbar">
-              {activities.map((activity, index) => (
-                <div key={index} className="flex gap-3">
-                  <Avatar className="h-8 w-8">
-                    {activity.picture && (
-                      <AvatarImage src={activity.picture} alt={activity.actor} />
-                    )}
-                    <AvatarFallback className="text-xs">
-                      {(activity.actor || activity.title).charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-[#1A1A1A]">{activity.title}</p>
-                    <p className="text-sm text-[#666]">{activity.description}</p>
-                    {activity.actor && (
-                      <p className="text-xs text-[#999] mt-1">by {activity.actor}</p>
-                    )}
-                  </div>
-                  <span className="text-xs text-[#666]">
-                    {formatDate(activity.timestamp, "dd/MM/yyyy HH:mm")}
-                  </span>
-                </div>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h2 className="font-semibold">Reports</h2>
+        <div className="flex items-center gap-2">
+          <Select value={year} onValueChange={setYear}>
+            <SelectTrigger className="w-28 h-9 py-0 bg-white" aria-label="Reports year">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {YEARS.map((y) => (
+                <SelectItem key={y} value={y}>
+                  {y}
+                </SelectItem>
               ))}
-            </div>
-          )}
-        </Card>
+            </SelectContent>
+          </Select>
+          <ExportReports year={year} />
+        </div>
+      </div>
+
+      <div className="grid md:grid-cols-2 grid-cols-1 gap-6">
+        <Panel
+          title="Revenue Overview"
+          subject="revenue"
+          query={chartQuery}
+          className="md:col-span-2"
+        >
+          <ChartContainer
+            config={{ revenue: { label: "Revenue ($)", color: "#6F2DA8" } }}
+            className="h-[360px] w-full"
+          >
+            <LineChart data={revenue}>
+              <CartesianGrid strokeDasharray="3 3" />
+              <XAxis dataKey="month" />
+              <YAxis />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Legend verticalAlign="top" align="right" wrapperStyle={{ paddingBottom: 8 }} />
+              <Line
+                type="monotone"
+                dataKey="revenue"
+                stroke="var(--color-revenue)"
+                strokeWidth={2}
+                dot={false}
+              />
+            </LineChart>
+          </ChartContainer>
+        </Panel>
+
+        <GrowthChart year={year} />
+        <PlanRevenue year={year} />
+
+        <Panel
+          title="Plan Distribution"
+          subject="plan distribution"
+          query={planQuery}
+          empty={plans.length === 0 && "No plan data yet"}
+        >
+          <ChartContainer
+            config={{ count: { label: "Organizations", color: "#6F2DA8" } }}
+            className="h-[300px] w-full"
+          >
+            <BarChart data={plans}>
+              <XAxis dataKey="name" axisLine={false} tickLine={false} />
+              <YAxis allowDecimals={false} axisLine={false} tickLine={false} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Bar
+                dataKey="count"
+                fill="var(--color-count)"
+                radius={[4, 4, 0, 0]}
+                maxBarSize={56}
+              />
+            </BarChart>
+          </ChartContainer>
+        </Panel>
+
+        <Panel
+          title="Recent Activity"
+          subject="recent activity"
+          query={activityQuery}
+          empty={activities.length === 0 && "No recent activity"}
+        >
+          <ul className="divide-y max-h-[400px] overflow-y-auto custom-scrollbar">
+            {activities.map((activity, index) => (
+              <li key={index} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                <Avatar className="h-8 w-8">
+                  {activity.picture && <AvatarImage src={activity.picture} alt="" />}
+                  <AvatarFallback className="text-xs">
+                    {(activity.actor || activity.title).charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0 break-words">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-sm font-medium text-[#1A1A1A]">{activity.title}</p>
+                    <time
+                      dateTime={activity.timestamp ?? undefined}
+                      title={formatDate(activity.timestamp, "d MMM yyyy, HH:mm")}
+                      className="shrink-0 text-xs text-[#666]"
+                    >
+                      {formatTimeAgo(activity.timestamp)}
+                    </time>
+                  </div>
+                  {activity.subject && <p className="text-sm text-[#666]">{activity.subject}</p>}
+                  {activity.description && (
+                    <p className="text-sm text-[#666]">{activity.description}</p>
+                  )}
+                  {activity.actor && (
+                    <p className="text-xs text-[#767676] mt-1">by {activity.actor}</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
     </div>
   );

@@ -24,6 +24,36 @@ export interface RevenueChartData {
   revenue: number[];
 }
 
+/** Amounts are decimal strings. Currencies are never added together. */
+export interface BillingSummary {
+  revenue: { currency: string; gross: string; refunds: string; net: string }[];
+  outstanding: { currency: string; amount: string; count: number }[];
+  failed_payments: number;
+}
+
+/** Every report answers `{ results: [...] }`, one row per period (and plan or currency). */
+export interface Report<T> {
+  results: T[];
+}
+
+export interface GrowthRow {
+  period: string;
+  organizations: number;
+}
+
+export interface CancellationRow {
+  period: string;
+  plan__name: string | null;
+  cancellations: number;
+}
+
+export interface PlanRevenueRow {
+  plan_name: string | null;
+  currency: string;
+  gross_revenue: string;
+  invoice_count: number;
+}
+
 export interface AgencyAnalytics {
   total_agencies: number;
   total_active_agencies: number;

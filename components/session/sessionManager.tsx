@@ -14,17 +14,29 @@ import {
 import { baseReducer, useToken } from "@/store";
 
 const ACTIVITY_KEY = "livio:last-activity";
-const TOAST_ID = "idle";
+const WARNING_ID = "idle-warning";
+const NOTICE_ID = "idle-notice";
+// Long enough to read the notice after coming back
+const NOTICE_MS = 4000;
 const EVENTS = ["pointerdown", "pointermove", "keydown", "wheel", "scroll", "touchstart"];
 
+/** The user may be away, so the notice waits for them to come back before it closes. */
+const showNotice = () => {
+  toast.info("You were logged out after 10 minutes of inactivity.", {
+    id: NOTICE_ID,
+    duration: Infinity,
+    closeButton: true,
+  });
+  const onReturn = () => {
+    EVENTS.forEach((name) => window.removeEventListener(name, onReturn, true));
+    setTimeout(() => toast.dismiss(NOTICE_ID), NOTICE_MS);
+  };
+  EVENTS.forEach((name) => window.addEventListener(name, onReturn, true));
+};
+
 const announce = (reason: SignOutReason) => {
-  toast.dismiss(TOAST_ID);
-  if (reason === "idle") {
-    toast.info("You were logged out after 10 minutes of inactivity.", {
-      duration: Infinity,
-      closeButton: true,
-    });
-  }
+  toast.dismiss(WARNING_ID);
+  if (reason === "idle") showNotice();
 };
 
 /** Restores the session on load and ends it after a period without activity. */
@@ -44,6 +56,7 @@ export default function SessionManager() {
 
   useEffect(() => {
     if (!signedIn) return;
+    toast.dismiss(NOTICE_ID);
 
     let last = Date.now();
     let touched = 0;
@@ -63,12 +76,12 @@ export default function SessionManager() {
       const shouldWarn = idle >= IDLE_TIMEOUT_MS - IDLE_WARNING_MS;
       if (shouldWarn && !warned) {
         toast.warning("You will be logged out in 1 minute because of inactivity.", {
-          id: TOAST_ID,
+          id: WARNING_ID,
           description: "Move the mouse or press a key to stay logged in.",
           duration: Infinity,
         });
       } else if (!shouldWarn && warned) {
-        toast.dismiss(TOAST_ID);
+        toast.dismiss(WARNING_ID);
       }
       warned = shouldWarn;
       return true;
@@ -99,6 +112,8 @@ export default function SessionManager() {
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       clearInterval(timer);
+      // Nothing is left to close the warning once these listeners are gone
+      toast.dismiss(WARNING_ID);
       EVENTS.forEach((name) => window.removeEventListener(name, record, options));
       document.removeEventListener("visibilitychange", onVisible);
     };
