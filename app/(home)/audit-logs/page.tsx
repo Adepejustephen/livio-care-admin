@@ -31,8 +31,8 @@ const EARLIEST = "2020-01-01";
 const getRange = (start: string, end: string) =>
   start || end
     ? {
-        start_date: start || EARLIEST,
-        end_date: end || format(new Date(), "yyyy-MM-dd"),
+        start_date: start >= EARLIEST ? start : EARLIEST,
+        end_date: end >= EARLIEST ? end : format(new Date(), "yyyy-MM-dd"),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       }
     : {};
@@ -74,13 +74,13 @@ export default function AuditLogsPage() {
 
   const changeStart = (value: string) => {
     setStart(value);
-    if (value && end && value > end) setEnd(value);
+    if (end && value > end) setEnd(value);
     setPage(1);
   };
 
   const changeEnd = (value: string) => {
     setEnd(value);
-    if (value && start && value < start) setStart(value);
+    if (value >= EARLIEST && value < start) setStart(value);
     setPage(1);
   };
 

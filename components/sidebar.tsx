@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 import {
+  ChartColumn,
   LayoutDashboard,
   Users,
   MessageSquare,
@@ -23,6 +24,7 @@ const menuItems = [
   { icon: Users, label: "Organization", href: "/organization" },
   { icon: MessageSquare, label: "Members", href: "/members" },
   { icon: FileText, label: "Subscription", href: "/subscription" },
+  { icon: ChartColumn, label: "Reports", href: "/reports" },
   { icon: Megaphone, label: "Announcements", href: "/announcements" },
   { icon: History, label: "Audit Logs", href: "/audit-logs" },
   { icon: Settings, label: "Settings", href: "/settings" },

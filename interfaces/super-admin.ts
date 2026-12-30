@@ -36,6 +36,18 @@ export interface Report<T> {
   results: T[];
 }
 
+/** A row of any report. Each report fills only its own fields. */
+export interface ReportRow {
+  period?: string;
+  plan_name?: string | null;
+  plan__name?: string | null;
+  currency?: string;
+  gross_revenue?: string;
+  invoice_count?: number;
+  organizations?: number;
+  cancellations?: number;
+}
+
 export interface GrowthRow {
   period: string;
   organizations: number;

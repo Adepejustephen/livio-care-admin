@@ -25,13 +25,13 @@ const lastTwelveMonths = () => {
 };
 
 /** One line per currency, because amounts in different currencies cannot be added. */
-function Money({ rows }: { rows: { currency: string; amount: string }[] }) {
+export function Money({ rows }: { rows: { currency: string; amount: string }[] }) {
   if (rows.length === 0) return <>{formatMoney(0)}</>;
   return rows.map(({ currency, amount }) => (
     <p key={currency}>
       {formatMoney(amount, currency)}
       {rows.length > 1 && (
-        <span className="ml-1 text-xs font-normal text-gray-500">{currency.toUpperCase()}</span>
+        <span className="ml-1 inline-block text-xs font-normal text-gray-500">{currency.toUpperCase()}</span>
       )}
     </p>
   ));
