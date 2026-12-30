@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import useCustomQuery from "@/hooks/useCustomQuery";
 import type { DashboardAnalytics, RevenueChartData } from "@/interfaces/super-admin";
+import { REPORTS } from "@/lib/reports";
 import {
   formatDate,
   formatMoney,
@@ -150,7 +151,7 @@ export default function DashboardPage() {
               ))}
             </SelectContent>
           </Select>
-          <ExportReports year={year} />
+          <ExportReports title={`Reports for ${year}`} reports={REPORTS} params={{ year }} />
         </div>
       </div>
 

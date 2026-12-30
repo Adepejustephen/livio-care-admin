@@ -2,17 +2,10 @@
 
 import { useState } from "react";
 import { format } from "date-fns";
-import { Download } from "lucide-react";
+import ExportReports from "@/components/dashboard/export-reports";
 import { PanelMessage } from "@/components/dashboard/panel";
 import ReportView from "@/components/reports/reportView";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -23,15 +16,14 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useDebounce } from "@/hooks/useDebounce";
-import { useExportReport } from "@/hooks/useExportReport";
-import { getReportRange, PERIODS, REPORTS } from "@/lib/reports";
+import { getReportRange, PERIODS, REPORT_TABS } from "@/lib/reports";
 
 export default function ReportsPage() {
-  const [active, setActive] = useState(REPORTS[0].id);
+  const [active, setActive] = useState(REPORT_TABS[0].id);
   const [period, setPeriod] = useState("this-year");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const { mutate: exportReport, isPending } = useExportReport();
+  const tab = REPORT_TABS.find(({ id }) => id === active) ?? REPORT_TABS[0];
 
   const from = useDebounce(start);
   const to = useDebounce(end);
@@ -54,7 +46,7 @@ export default function ReportsPage() {
       <Tabs value={active} onValueChange={setActive} className="w-full gap-6">
         <div className="border-b overflow-x-auto">
           <TabsList className="bg-transparent h-auto p-0 justify-start w-auto rounded-none">
-            {REPORTS.map(({ id, label }) => (
+            {REPORT_TABS.map(({ id, label }) => (
               <TabsTrigger
                 key={id}
                 value={id}
@@ -92,43 +84,21 @@ export default function ReportsPage() {
                 />
               </label>
             ))}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 ml-auto"
-                disabled={!range || isPending}
-                isLoading={isPending}
-                loadingText="Exporting..."
-              >
-                <Download className="w-4 h-4 mr-2" aria-hidden />
-                Export
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="bg-white">
-              {[
-                { type: "csv", label: "CSV" },
-                { type: "xlsx", label: "Excel" },
-              ].map(({ type, label }) => (
-                <DropdownMenuItem
-                  key={type}
-                  className="cursor-pointer"
-                  onSelect={() =>
-                    range && exportReport({ report: active, format: type, params: range.params })
-                  }
-                >
-                  {label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="ml-auto">
+            <ExportReports
+              title={`Export ${tab.label.toLowerCase()}`}
+              reports={tab.reports}
+              params={range?.params}
+            />
+          </div>
         </div>
 
-        {REPORTS.map((report) => (
-          <TabsContent key={report.id} value={report.id}>
+        {REPORT_TABS.map(({ id, reports }) => (
+          <TabsContent key={id} value={id} className="space-y-6">
             {range ? (
-              <ReportView report={report} range={range} />
+              reports.map((report, i) => (
+                <ReportView key={report.id} report={report} range={range} showTotals={i === 0} />
+              ))
             ) : (
               <Card className="p-6">
                 <PanelMessage>

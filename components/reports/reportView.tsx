@@ -46,9 +46,10 @@ const sumBy = (
 interface ReportViewProps {
   report: ReportType;
   range: ReportRange;
+  showTotals?: boolean;
 }
 
-export default function ReportView({ report, range }: ReportViewProps) {
+export default function ReportView({ report, range, showTotals = true }: ReportViewProps) {
   const [chosen, setChosen] = useState("");
   const { id, label, counts, monthly, byPlan, money } = report;
   const query = useCustomQuery<Report<ReportRow>>(
@@ -80,31 +81,33 @@ export default function ReportView({ report, range }: ReportViewProps) {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {money && (
+      {showTotals && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {money && (
+            <StatCard
+              label="Gross Revenue"
+              icon={Banknote}
+              bg="#FCF6FF"
+              loading={query.isLoading}
+              value={stat(
+                <Money
+                  rows={[...amounts].map(([currency, amount]) => ({
+                    currency,
+                    amount: String(amount),
+                  }))}
+                />
+              )}
+            />
+          )}
           <StatCard
-            label="Gross Revenue"
-            icon={Banknote}
-            bg="#FCF6FF"
+            label={counts}
+            icon={Hash}
+            bg="#F6F9FF"
             loading={query.isLoading}
-            value={stat(
-              <Money
-                rows={[...amounts].map(([currency, amount]) => ({
-                  currency,
-                  amount: String(amount),
-                }))}
-              />
-            )}
+            value={stat(rows.reduce((sum, row) => sum + countOf(row), 0))}
           />
-        )}
-        <StatCard
-          label={counts}
-          icon={Hash}
-          bg="#F6F9FF"
-          loading={query.isLoading}
-          value={stat(rows.reduce((sum, row) => sum + countOf(row), 0))}
-        />
-      </div>
+        </div>
+      )}
 
       <Panel
         title={`${measure} by ${monthly ? "month" : "plan"}`}

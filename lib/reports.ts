@@ -18,6 +18,12 @@ export const REPORTS: ReportType[] = [
   { id: "cancellations", label: "Cancellations", counts: "Cancellations", monthly: true, byPlan: true },
 ];
 
+export const REPORT_TABS = [
+  { id: "revenue", label: "Revenue", reports: ["revenue", "revenue-by-plan"] },
+  { id: "growth", label: "Growth", reports: ["growth"] },
+  { id: "cancellations", label: "Cancellations", reports: ["cancellations"] },
+].map((tab) => ({ ...tab, reports: REPORTS.filter(({ id }) => tab.reports.includes(id)) }));
+
 export const PERIODS = [
   { value: "this-month", label: "This month" },
   { value: "last-month", label: "Last month" },

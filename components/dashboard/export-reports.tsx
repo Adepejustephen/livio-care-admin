@@ -9,14 +9,20 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useExportReport } from "@/hooks/useExportReport";
-import { REPORTS } from "@/lib/reports";
+import { useExportFile } from "@/hooks/useExportFile";
+import type { ReportType } from "@/lib/reports";
 
 const FORMATS = ["csv", "xlsx"];
 
-/** Downloads a report for the chosen year. */
-export default function ExportReports({ year }: { year: string }) {
-  const { mutate, isPending } = useExportReport();
+interface ExportReportsProps {
+  title: string;
+  reports: ReportType[];
+  /** The period to export. Without one, the button is disabled. */
+  params?: Record<string, string>;
+}
+
+export default function ExportReports({ title, reports, params }: ExportReportsProps) {
+  const { mutate, isPending } = useExportFile();
 
   return (
     <DropdownMenu>
@@ -25,6 +31,7 @@ export default function ExportReports({ year }: { year: string }) {
           variant="outline"
           size="sm"
           className="h-9"
+          disabled={!params || isPending}
           isLoading={isPending}
           loadingText="Exporting..."
         >
@@ -32,9 +39,9 @@ export default function ExportReports({ year }: { year: string }) {
           Export
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="bg-white w-60">
-        <DropdownMenuLabel>Reports for {year}</DropdownMenuLabel>
-        {REPORTS.map(({ id, label }) => (
+      <DropdownMenuContent align="end" className="w-60 text-secondary">
+        <DropdownMenuLabel>{title}</DropdownMenuLabel>
+        {reports.map(({ id, label }) => (
           <div key={id} className="flex items-center justify-between gap-2 pl-2 text-sm">
             {label}
             <div className="flex">
@@ -43,7 +50,10 @@ export default function ExportReports({ year }: { year: string }) {
                   key={format}
                   aria-label={`${label} as ${format.toUpperCase()}`}
                   className="cursor-pointer text-xs font-medium text-primary"
-                  onSelect={() => mutate({ report: id, format, params: { year } })}
+                  onSelect={() => 
+                    params &&
+                    mutate({ url: `super-admin/reports/${id}/export/`, name: id, format, params })
+                  }
                 >
                   {format.toUpperCase()}
                 </DropdownMenuItem>

@@ -126,6 +126,39 @@ export interface AgencyDetails extends AgencySummary {
   last_subscription_payment_date: string | null;
 }
 
+export interface AgencyUser {
+  id: number;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+  is_active: boolean;
+  created_at: string;
+  last_login: string | null;
+}
+
+export interface AgencySubscription {
+  id: string;
+  agency: string;
+  agency_name: string;
+  plan: string | null;
+  plan_name: string | null;
+  status: string;
+  cancel_at_period_end: boolean;
+  start_date: string | null;
+  end_date: string | null;
+  next_billing_date: string | null;
+  last_payment_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type SubscriptionAction =
+  | { action: "change_plan"; plan_id: string }
+  | { action: "trial"; plan_id: string; trial_days: number }
+  | { action: "cancel"; immediate: boolean }
+  | { action: "resume" };
+
 export interface UpdateAgencyPayload {
   is_suspended?: boolean;
   name?: string;

@@ -21,6 +21,10 @@ interface ConfirmDialogProps {
   loadingText?: string;
   isPending?: boolean;
   destructive?: boolean;
+  disabled?: boolean;
+  dismissLabel?: string;
+  /** Fields to fill in before confirming. */
+  children?: React.ReactNode;
 }
 
 // The confirm control is a plain Button so the dialog stays open while the
@@ -35,6 +39,9 @@ export function ConfirmDialog({
   loadingText,
   isPending = false,
   destructive = true,
+  disabled = false,
+  dismissLabel = "Cancel",
+  children,
 }: ConfirmDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={(next) => !next && !isPending && onClose()}>
@@ -43,11 +50,12 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{dismissLabel}</AlertDialogCancel>
           <Button
             onClick={onConfirm}
-            disabled={isPending}
+            disabled={isPending || disabled}
             isLoading={isPending}
             loadingText={loadingText}
             className={destructive ? "bg-red-600 hover:bg-red-700 text-white" : ""}

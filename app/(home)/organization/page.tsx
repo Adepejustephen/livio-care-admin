@@ -16,7 +16,7 @@ import {
   TableRow,
   TableCell,
 } from "@/components/ui/table";
-import { Filter, Search, X, MoreVertical, Eye, Pencil, PauseCircle, PlayCircle } from "lucide-react";
+import { Filter, Search, X, MoreVertical, Eye, Pencil, PauseCircle, PlayCircle, CreditCard, Trash2, Users } from "lucide-react";
 import { CustomDialog } from "@/components/ui/custom-dialog";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -36,6 +36,10 @@ import type {
 } from "@/interfaces/super-admin";
 import AddOrganization from "@/components/organization/addOrganization";
 import UpdateOrganization from "@/components/organization/updateOrganization";
+import DeleteOrganization from "@/components/organization/deleteOrganization";
+import ExportOrganizations from "@/components/organization/exportOrganizations";
+import OrganizationSubscription from "@/components/organization/organizationSubscription";
+import OrganizationUsers from "@/components/organization/organizationUsers";
 
 const EMPTY_FILTERS = { plan_name: "", status: "", start_date: "", end_date: "" };
 
@@ -60,7 +64,7 @@ function KpiCard({
   loading?: boolean;
 }) {
   return (
-    <Card className="px-4 py-6 w-full md:w-64 rounded-[10px] shadow border-gray-100" style={{ backgroundColor: bg }}>
+    <Card className="px-4 py-6 w-full rounded-[10px] shadow border-gray-100" style={{ backgroundColor: bg }}>
       <div className="flex items-center gap-2 text-sm font-medium mb-2">
         <span className="rounded-full p-1" style={{ backgroundColor: "#FFDFDF" }}>
           <IoIosNotificationsOutline color="#F63636" />
@@ -124,6 +128,10 @@ export default function OrganizationPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selectedAgencyId, setSelectedAgencyId] = useState<string | null>(null);
+  const [panel, setPanel] = useState<{
+    type: "users" | "subscription" | "delete";
+    org: AgencySummary;
+  } | null>(null);
   const [suspension, setSuspension] = useState<{ org: AgencySummary; suspend: boolean } | null>(null);
 
   const { data: selectedOrg, isError: agencyDetailsError } = useCustomQuery<AgencyDetails>(
@@ -173,17 +181,12 @@ export default function OrganizationPage() {
     <div className="p-4 md:p-6 space-y-6 md:px-12">
       {/* KPIs + Export */}
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 w-full md:w-auto">
+        <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 w-full md:flex-1 md:max-w-[528px]">
           <KpiCard label="Total Organizations" value={agenciesAnalytics?.total_agencies ?? 0} bg="#FCF6FF"  loading={loadingAnalytics}/>
           <KpiCard label="Active Organizations" value={agenciesAnalytics?.total_active_agencies ?? 0} bg="#FCF6FF" loading={loadingAnalytics}/>
         </div>
         <div className="flex flex-col md:flex-row items-center gap-2 w-full md:w-auto">
-          <Button
-            variant="outline"
-            className="border-primary w-full md:w-32 text-primary hover:bg-primary hover:text-white rounded-sm"
-          >
-            Export
-          </Button>
+          <ExportOrganizations search={search} start={filters.start_date} end={filters.end_date} />
           <Button className="bg-primary text-white rounded-sm w-full md:w-auto" onClick={() => setAddOpen(true)}>
             + Add Organization
           </Button>
@@ -272,7 +275,7 @@ export default function OrganizationPage() {
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${org.agency_name}`}>
                             <MoreVertical className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -282,6 +285,12 @@ export default function OrganizationPage() {
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => openEdit(org.id)}>
                             <Pencil className="w-4 h-4 mr-2" /> Update
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setPanel({ type: "users", org })}>
+                            <Users className="w-4 h-4 mr-2" /> Users
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setPanel({ type: "subscription", org })}>
+                            <CreditCard className="w-4 h-4 mr-2" /> Subscription
                           </DropdownMenuItem>
                           {/* Status can read "inactive" for reasons other than
                               suspension, so inactive agencies get both actions. */}
@@ -295,6 +304,12 @@ export default function OrganizationPage() {
                               <PlayCircle className="w-4 h-4 mr-2" /> Unsuspend
                             </DropdownMenuItem>
                           )}
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() => setPanel({ type: "delete", org })}
+                          >
+                            <Trash2 className="w-4 h-4 mr-2" /> Delete
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -404,6 +419,23 @@ export default function OrganizationPage() {
         
         {editOpen && (
           <UpdateOrganization open={editOpen} setOpen={setEditOpen} organizationId={selectedAgencyId} />
+        )}
+
+        {panel?.type === "users" && (
+          <OrganizationUsers organization={panel.org} onClose={() => setPanel(null)} />
+        )}
+        {panel?.type === "subscription" && (
+          <OrganizationSubscription organization={panel.org} onClose={() => setPanel(null)} />
+        )}
+        {panel?.type === "delete" && (
+          <DeleteOrganization
+            organization={panel.org}
+            onClose={() => setPanel(null)}
+            onDeleted={() => {
+              setPanel(null);
+              if (agenciesData?.results.length === 1 && page > 1) setPage(page - 1);
+            }}
+          />
         )}
 
         {suspension && (
