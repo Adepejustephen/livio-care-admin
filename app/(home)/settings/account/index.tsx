@@ -169,7 +169,8 @@ export default function AccountSettingsPage() {
 
       if (response?.data) {
         queryClient.invalidateQueries({ queryKey: ["profile"] });
-        setUser({ ...user, ...response?.data?.data });
+        // The session is tied to the member id, which this endpoint may number differently
+        if (user) setUser({ ...user, ...response.data.data, id: user.id });
         toast.success(
           response?.data?.message ?? "Profile update successfully."
         );

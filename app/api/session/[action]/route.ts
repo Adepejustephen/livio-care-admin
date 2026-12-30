@@ -8,26 +8,27 @@ import { IDLE_TIMEOUT_MS, TOUCH_INTERVAL_MS } from "@/lib/session/config";
  * short-lived access token is handed to the page, which keeps it in memory.
  */
 
-const COOKIE = "livio_session";
+// Agency sessions used another name. Their tokens are not accepted by this portal.
+const COOKIE = "livio_admin_session";
 
 // Renewals are throttled, so allow for one interval on top of the idle limit.
 const MAX_AGE_MS = IDLE_TIMEOUT_MS + TOUCH_INTERVAL_MS;
 
-// Requests that start a session, and the API endpoint each one stands for.
-const SIGN_IN: Record<string, string> = {
-  login: "auth/login/",
-  "login-2fa": "auth/login/2fa/",
-  "verify-email": "auth/verify-email/",
-  "accept-invitation": "super-admin/invitations/accept-invitation/",
-};
-
-/** What the interface needs after a reload. Deliberately holds no names or emails. */
+/** What the interface needs after a reload. */
 interface SessionUser {
-  id: number;
-  role?: string;
-  role_type?: string | null;
-  is_staff?: boolean;
-  agency?: { id: string };
+  id: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+  profile_picture: null;
+}
+
+interface ApiMember {
+  id: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role_name: string;
 }
 
 interface Session {
@@ -118,28 +119,57 @@ const refreshAccess = async (req: NextRequest, refresh: string) => {
   };
 };
 
-const signIn = async (req: NextRequest, path: string) => {
-  const res = await callApi(req, path, await req.json());
-  if (!res.data) return json({ status: false, message: "Unexpected response from the server" }, 502);
+const badResponse = () =>
+  json({ status: false, message: "Unexpected response from the server" }, 502);
 
-  const { refresh_token, ...data } = (res.data.data ?? {}) as Json;
-  if (!res.ok || typeof refresh_token !== "string" || !data.user) {
-    // An error, or a step such as 2FA that has not started a session yet
-    return json(refresh_token ? { ...res.data, data } : res.data, res.status);
-  }
+/**
+ * Step one: checks the password. Never starts a session. Until an authenticator app
+ * has been confirmed, the API also returns the key to add to it. That key is passed on
+ * to the page and must never be logged or stored.
+ */
+const login = async (req: NextRequest) => {
+  const res = await callApi(req, "super-admin/auth/login/", await req.json());
+  if (!res.data) return badResponse();
+  if (!res.ok) return json(res.data, res.status);
 
-  const user = data.user as SessionUser;
-  return writeSession(req, json({ ...res.data, data }, res.status), {
-    refresh: refresh_token,
-    user: {
-      id: user.id,
-      role: user.role,
-      role_type: user.role_type,
-      is_staff: user.is_staff,
-      agency: user.agency ? { id: user.agency.id } : undefined,
-    },
-    expires: Date.now() + MAX_AGE_MS,
+  const challenge = (res.data.challenge_id ? res.data : res.data.data) as Json | undefined;
+  if (typeof challenge?.challenge_id !== "string") return badResponse();
+  const { challenge_id, expires_at, requires_2fa_setup, secret, provisioning_uri } = challenge;
+  if (!requires_2fa_setup) return json({ data: { challenge_id, expires_at, setup: null } });
+
+  if (typeof secret !== "string" || typeof provisioning_uri !== "string") return badResponse();
+  if (!provisioning_uri.startsWith("otpauth://")) return badResponse();
+  return json({
+    data: { challenge_id, expires_at, setup: { secret, uri: provisioning_uri } },
   });
+};
+
+/** Step two: exchanges the authenticator app's code for a session. */
+const verifyOtp = async (req: NextRequest) => {
+  const res = await callApi(req, "super-admin/auth/verify-otp/", await req.json());
+  if (!res.data) return badResponse();
+  if (!res.ok) return json(res.data, res.status);
+
+  const { access_token, refresh_token, user } = (res.data.data ?? {}) as {
+    access_token?: string;
+    refresh_token?: string;
+    user?: ApiMember;
+  };
+  if (!access_token || !refresh_token || !user) return badResponse();
+
+  const sessionUser: SessionUser = {
+    id: user.id,
+    first_name: user.first_name,
+    last_name: user.last_name,
+    // The API's own `role` is an id
+    role: user.role_name,
+    profile_picture: null,
+  };
+  return writeSession(
+    req,
+    json({ data: { access_token, user: { ...sessionUser, email: user.email } } }),
+    { refresh: refresh_token, user: sessionUser, expires: Date.now() + MAX_AGE_MS }
+  );
 };
 
 const refresh = async (req: NextRequest) => {
@@ -171,13 +201,12 @@ const logout = async (req: NextRequest) => {
   const session = readSession(req);
   if (session) {
     try {
-      const body = { refresh_token: session.refresh };
       const token = req.headers.get("authorization")?.replace(/^Bearer /, "");
-      const first = token ? await callApi(req, "auth/logout/", body, token) : null;
+      const first = token ? await callApi(req, "auth/logout/", {}, token) : null;
       if (!first || first.status === 401) {
         // The access token has expired, but the API needs a valid one to revoke
         const { access } = await refreshAccess(req, session.refresh);
-        if (access) await callApi(req, "auth/logout/", body, access);
+        if (access) await callApi(req, "auth/logout/", {}, access);
       }
     } catch {
       // The cookie must go even when the API is unreachable
@@ -194,7 +223,8 @@ export async function POST(
 
   const { action } = await params;
   try {
-    if (Object.hasOwn(SIGN_IN, action)) return await signIn(req, SIGN_IN[action]);
+    if (action === "login") return await login(req);
+    if (action === "verify-otp") return await verifyOtp(req);
     if (action === "refresh") return await refresh(req);
     if (action === "touch") return touch(req);
     if (action === "logout") return await logout(req);

@@ -37,7 +37,7 @@ type Privilege =
     | "view_resources";
 
 interface User {
-    id: number;
+    id: string;
     email: string;
     first_name: string;
     last_name: string;

@@ -1,6 +1,5 @@
 "use client";
 
-import { AuthIllustration } from "@/components/auth/auth-illustration";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -12,7 +11,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Image from "next/image";
 
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -103,101 +101,86 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="flex relative h-screen overflow-auto custom-scrollbar">
-      <AuthIllustration />
-      <div className="h-full flex items-center justify-center bg-white lg:w-1/2">
-        <div className="w-full max-w-[480px] p-6 md:p-8">
-          <div className="flex justify-center mb-8">
-            <Image
-              src="/logo.svg"
-              alt="Livio Care Logo"
-              width={120}
-              height={40}
-              priority
+    <>
+      <div className="text-center mb-10">
+        <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
+          Reset Password
+        </h1>
+          
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="space-y-2">
+               
+            <FormField
+              control={form.control}
+              name="new_password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-sm font-medium">
+                    New Password
+                  </FormLabel>
+                  <FormControl>
+                    <div className="relative">
+                      <Input
+                        placeholder="Enter password"
+                        type={showPwd ? "text" : "password"}
+                        className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPwd((prev: boolean) => !prev)}
+                        className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
+                      >
+                        {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
+                      </button>
+                    </div>
+                  </FormControl>
+                  <FormMessage className="text-xs mt-1" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="confirm_password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-sm font-medium">
+                    Confirm Password
+                  </FormLabel>
+                  <FormControl>
+                    <div className="relative">
+                      <Input
+                        placeholder="Confirm password"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      type={showConfirmPwd ? "text" : "password"}
+                    />
+                      <button
+                        type="button"
+                        onClick={() => setShowConfirmPwd((prev: boolean) => !prev)}
+                        className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
+                      >
+                        {showConfirmPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
+                      </button>
+                    </div>
+                  </FormControl>
+                  <FormMessage className="text-xs mt-1" />
+                </FormItem>
+              )}
             />
           </div>
-
-          <div className="text-center mb-10">
-            <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
-              Reset Password
-            </h1>
-          
-          </div>
-
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="space-y-2">
-               
-                <FormField
-                  control={form.control}
-                  name="new_password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-sm font-medium">
-                        New Password
-                      </FormLabel>
-                      <FormControl>
-                        <div className="relative">
-                          <Input
-                            placeholder="Enter password"
-                            type={showPwd ? "text" : "password"}
-                            className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPwd((prev: boolean) => !prev)}
-                            className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
-                          >
-                            {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
-                          </button>
-                        </div>
-                      </FormControl>
-                      <FormMessage className="text-xs mt-1" />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="confirm_password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-sm font-medium">
-                        Confirm Password
-                      </FormLabel>
-                      <FormControl>
-                        <div className="relative">
-                          <Input
-                            placeholder="Confirm password"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          type={showConfirmPwd ? "text" : "password"}
-                        />
-                          <button
-                            type="button"
-                            onClick={() => setShowConfirmPwd((prev: boolean) => !prev)}
-                            className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
-                          >
-                            {showConfirmPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
-                          </button>
-                        </div>
-                      </FormControl>
-                      <FormMessage className="text-xs mt-1" />
-                    </FormItem>
-                  )}
-                />
-              </div>
-              <Button
-                isLoading={isPending} loadingText="Resetting..."
-                type="submit"
-                className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
-              >
-                Submit
-              </Button>
-            </form>
-          </Form>
-        </div>
-      </div>
-    </div>
+          <Button
+            isLoading={isPending} loadingText="Resetting..."
+            type="submit"
+            className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
+          >
+            Submit
+          </Button>
+        </form>
+      </Form>
+    </>
   );
 }

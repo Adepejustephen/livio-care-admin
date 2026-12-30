@@ -1,5 +1,5 @@
 import axios, { type AxiosRequestConfig } from "axios";
-import { baseReducer } from "@/store";
+import { baseReducer, type AuthenticatorSetup } from "@/store";
 
 const http = axios.create({
   baseURL: "/api/session",
@@ -8,6 +8,9 @@ const http = axios.create({
 
 const SIGNED_OUT_KEY = "livio:signed-out";
 const CHANNEL = "livio-session";
+
+// How long the API waits for the code after the password
+const CHALLENGE_LIFETIME_MS = 5 * 60_000;
 
 export type SignOutReason = "manual" | "idle";
 
@@ -39,29 +42,38 @@ const send = <T>(action: string, payload: unknown = {}, config?: AxiosRequestCon
   return run;
 };
 
-interface SignInBody {
-  message: string;
-  data: {
-    access_token: string;
-    user: User;
-    requires_2fa?: boolean;
-    email?: string;
-  };
+interface ChallengeBody {
+  data: { challenge_id: string; expires_at?: string; setup: AuthenticatorSetup | null };
 }
 
-/** Signs in, and starts the session when the API returned one. */
-export const signIn = async (
-  action: "login" | "login-2fa" | "verify-email" | "accept-invitation",
-  payload: unknown
-) => {
-  const res = await send<SignInBody>(action, payload);
-  const session = res.data?.data;
-  const started = !!session?.access_token && !!session.user;
-  if (started) {
-    storage.set(SIGNED_OUT_KEY, null);
-    baseReducer.getState().setSession(session.user, session.access_token);
-  }
-  return { ...res, started };
+/**
+ * Checks the password and opens a login that waits for the authenticator app's code.
+ * Calling it again replaces the previous login, which is how an expired one restarts.
+ */
+export const startLogin = async (email: string, password: string) => {
+  const { data } = await send<ChallengeBody>("login", { email, password });
+  const { challenge_id, expires_at, setup } = data.data;
+
+  // Trust the server's expiry only when this device's clock roughly agrees with it
+  const left = expires_at ? Date.parse(expires_at) - Date.now() : NaN;
+  const lifetime = left > 0 && left <= CHALLENGE_LIFETIME_MS ? left : CHALLENGE_LIFETIME_MS;
+  baseReducer.getState().setLogin({
+    email,
+    password,
+    challengeId: challenge_id,
+    expiresAt: Date.now() + lifetime,
+    setup,
+  });
+};
+
+/** Completes the login with the authenticator app's code and starts the session. */
+export const verifyLoginCode = async (challengeId: string, otp: string) => {
+  const { data } = await send<{ data: { access_token: string; user: User } }>("verify-otp", {
+    challenge_id: challengeId,
+    otp,
+  });
+  storage.set(SIGNED_OUT_KEY, null);
+  baseReducer.getState().setSession(data.data.user, data.data.access_token);
 };
 
 interface RefreshBody {

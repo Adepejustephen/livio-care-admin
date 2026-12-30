@@ -11,10 +11,9 @@ import {
 import { LoadingDialog } from "@/components/ui/loading-dialog";
 import useMutate from "@/hooks/useMutate";
 import { useMutation } from "@tanstack/react-query";
-import { signIn } from "@/lib/session/client";
+import { noAuthPostRequest } from "@/api/axiosIntance";
 import { ApiResponseError } from "@/interfaces/axios";
 import { baseReducer } from "@/store";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { toast } from "sonner";
@@ -43,7 +42,7 @@ export default function VerificationPage() {
   const router = useRouter();
 
   const { mutateAsync, isPending } = useMutation({
-    mutationFn: (payload: Payload) => signIn("verify-email", payload),
+    mutationFn: (payload: Payload) => noAuthPostRequest("auth/verify-email/", payload),
   });
   const resendMutation = useMutate<Response, { email: string }>({
     type: "post",
@@ -123,12 +122,11 @@ export default function VerificationPage() {
 
     try {
       // Simulate API call
-      const { started } = await mutateAsync({
+      await mutateAsync({
         email: `${email}`,
         verification_code: verificationCode,
       });
-      if (started) setShowSuccess(true);
-      else router.push("/login");
+      setShowSuccess(true);
     } catch (error) {
       const err = error as ApiResponseError;
       console.log(error);
@@ -139,77 +137,62 @@ export default function VerificationPage() {
   };
 
   return (
-    <div className="flex relative h-screen overflow-auto custom-scrollbar">
-      <div className="h-screen sticky rounded-tr-3xl bg-[#FDF7FA] w-1/2 hidden lg:flex"></div>
-      <div className="h-full flex items-center justify-center bg-white lg:w-1/2">
-        <div className="w-full max-w-[480px] p-6 md:p-8">
-          <div className="flex justify-center mb-8">
-            <Image
-              src="/logo.svg"
-              alt="Livio Care Logo"
-              width={120}
-              height={40}
-              priority
-            />
-          </div>
-
-          <div className="text-center mb-10">
-            <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
-              Confirm your email
-            </h1>
-            <p className="text-[14px] text-[#666666]">
-              Kindly enter the code sent to your inbox.
-            </p>
-          </div>
-
-          <div className="flex justify-center gap-4 mb-8">
-            {code.map((digit, index) => (
-              <input
-                key={index}
-                ref={(el: HTMLInputElement | null): void => {
-                  inputRefs.current[index] = el;
-                }}
-                type="text"
-                maxLength={1}
-                value={digit}
-                onChange={(e) => handleInputChange(index, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(index, e)}
-                className="w-16 h-16 text-center text-2xl font-semibold bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-              />
-            ))}
-          </div>
-
-          <div className="flex justify-between items-center text-sm mb-8">
-            {canResend ? (
-              <button
-                onClick={handleResendCode}
-                className="text-[#4C1D95] font-medium hover:underline"
-              >
-                Resend code
-              </button>
-            ) : (
-              <div className="text-[#666666]">
-                Resend code in {formatTime(countdown)}
-              </div>
-            )}
-            {/* <button
-              onClick={() => router.push("/signup")}
-              className="text-[#666666] hover:text-[#4C1D95]"
-            >
-              Change email address
-            </button> */}
-          </div>
-
-          <Button
-            onClick={handleSubmit}
-            disabled={isPending || code.length < 4}
-            isLoading={isPending} loadingText="Verifying..."
-            className="w-full h-[52px]  text-white text-sm font-medium rounded-lg"
-          >
-            Submit
-          </Button>
-        </div>
+    <>
+      <div className="text-center mb-10">
+        <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
+          Confirm your email
+        </h1>
+        <p className="text-[14px] text-[#666666]">
+          Kindly enter the code sent to your inbox.
+        </p>
       </div>
+
+      <div className="flex justify-center gap-4 mb-8">
+        {code.map((digit, index) => (
+          <input
+            key={index}
+            ref={(el: HTMLInputElement | null): void => {
+              inputRefs.current[index] = el;
+            }}
+            type="text"
+            maxLength={1}
+            value={digit}
+            onChange={(e) => handleInputChange(index, e.target.value)}
+            onKeyDown={(e) => handleKeyDown(index, e)}
+            className="w-16 h-16 text-center text-2xl font-semibold bg-[#F9FAFB] border border-[#E5E7EB] rounded-lg focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+          />
+        ))}
+      </div>
+
+      <div className="flex justify-between items-center text-sm mb-8">
+        {canResend ? (
+          <button
+            onClick={handleResendCode}
+            className="text-[#4C1D95] font-medium hover:underline"
+          >
+            Resend code
+          </button>
+        ) : (
+          <div className="text-[#666666]">
+            Resend code in {formatTime(countdown)}
+          </div>
+        )}
+        {/* <button
+          onClick={() => router.push("/signup")}
+          className="text-[#666666] hover:text-[#4C1D95]"
+        >
+          Change email address
+        </button> */}
+      </div>
+
+      <Button
+        onClick={handleSubmit}
+        disabled={isPending || code.length < 4}
+        isLoading={isPending} loadingText="Verifying..."
+        className="w-full h-[52px]  text-white text-sm font-medium rounded-lg"
+      >
+        Submit
+      </Button>
 
       <LoadingDialog open={isPending} message="Verifying..." />
 
@@ -225,7 +208,7 @@ export default function VerificationPage() {
           </DialogHeader>
           <Button
             onClick={() => {
-              router.push("/dashboard");
+              router.push("/login");
             }}
             className="w-full   text-white"
           >
@@ -233,6 +216,6 @@ export default function VerificationPage() {
           </Button>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

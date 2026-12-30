@@ -1,6 +1,5 @@
 "use client";
 
-import { AuthIllustration } from "@/components/auth/auth-illustration";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -11,7 +10,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Image from "next/image";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import * as z from "zod";
@@ -20,11 +18,10 @@ import { HiOutlineEyeSlash } from "react-icons/hi2";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
-import { signIn } from "@/lib/session/client";
-import { ApiResponseError } from "@/interfaces/axios";
+import { startLogin } from "@/lib/session/client";
+import { getApiErrorMessage } from "@/lib/apiError";
 import { toast } from "sonner";
 
-import { baseReducer } from "@/store";
 
 const formSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -35,8 +32,6 @@ type Payload = z.infer<typeof formSchema>;
 
 export default function LoginPage() {
   const router = useRouter();
-  const { setEmail, setPassword } =
-    baseReducer.getState();
   const [showPwd, setShowPwd] = useState(false);
 
   // Fetch the dashboard code while the user types
@@ -50,133 +45,102 @@ export default function LoginPage() {
     },
   });
   const { mutateAsync, isPending } = useMutation({
-    mutationFn: (payload: Payload) => signIn("login", payload),
+    mutationFn: ({ email, password }: Payload) => startLogin(email, password),
   });
 
-  const onSubmit = async (values: z.infer<typeof formSchema>) => {
+  const onSubmit = async (values: Payload) => {
     try {
-      const response = await mutateAsync(values);
-
-      if (response?.data?.data?.requires_2fa) {
-        setEmail(response.data.data.email || values.email);
-        // The 2FA endpoint needs the password again along with the code
-        setPassword(values.password);
-        router.push("/two-auth");
-      } else if (response.started) {
-        router.push("/dashboard");
-      } else {
-        toast.error("Login failed");
-      }
+      await mutateAsync(values);
+      router.push("/two-auth");
     } catch (error) {
-      const err = error as ApiResponseError;
-
-      toast.error(err?.response?.data?.message || "Login failed");
-      if (err?.response?.status === 401) {
-        setEmail(values?.email);
-        router.push("/verify");
-      }
+      toast.error(getApiErrorMessage(error, "Login failed"));
     }
   };
 
   return (
-    <div className="flex relative h-screen overflow-auto custom-scrollbar">
-      <AuthIllustration />
-      <div className="h-full flex items-center justify-center w-full bg-white lg:w-1/2">
-        <div className="w-full md:max-w-[480px] p-6 md:p-8">
-          <div className="flex justify-center mb-8">
-            <Image
-              src="/logo.svg"
-              alt="Livio Care Logo"
-              width={120}
-              height={40}
-              priority
+    <>
+      <div className="text-center mb-10">
+        <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
+          Sign in to your account
+        </h1>
+        <p className="text-[14px] text-[#666666]">
+          Kindly enter the details to get proceed
+        </p>
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="space-y-2">
+            <label className="text-[14px] font-medium text-[#1A1A1A] block">
+              Email Address
+            </label>
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <Input
+                      placeholder="Enter email address"
+                      type="email"
+                      className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-[12px] mt-1" />
+                </FormItem>
+              )}
             />
           </div>
 
-          <div className="text-center mb-10">
-            <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
-              Sign in to your account
-            </h1>
-            <p className="text-[14px] text-[#666666]">
-              Kindly enter the details to get proceed
-            </p>
+          <div className="space-y-2">
+            <label className="text-sm font-medium text-secondary block">
+              Password
+            </label>
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem>
+                  <FormControl>
+                    <div className="relative">
+                      <Input
+                        placeholder="Enter password"
+                        type={showPwd ? "text" : "password"}
+                        className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPwd((prev: boolean) => !prev)}
+                        className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
+                      >
+                        {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
+                      </button>
+                    </div>
+                  </FormControl>
+                  <FormMessage className="text-xs mt-1" />
+                </FormItem>
+              )}
+            />
+          <div className="flex justify-end ">
+            <Link
+              href="/forgot-password"
+              className="primary text-xs underline text-primary font-bold"
+            >
+              Forgot password?
+            </Link>
           </div>
-
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="space-y-2">
-                <label className="text-[14px] font-medium text-[#1A1A1A] block">
-                  Email Address
-                </label>
-                <FormField
-                  control={form.control}
-                  name="email"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Input
-                          placeholder="Enter email address"
-                          type="email"
-                          className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage className="text-[12px] mt-1" />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-secondary block">
-                  Password
-                </label>
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <div className="relative">
-                          <Input
-                            placeholder="Enter password"
-                            type={showPwd ? "text" : "password"}
-                            className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowPwd((prev: boolean) => !prev)}
-                            className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
-                          >
-                            {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
-                          </button>
-                        </div>
-                      </FormControl>
-                      <FormMessage className="text-xs mt-1" />
-                    </FormItem>
-                  )}
-                />
-              <div className="flex justify-end ">
-                <Link
-                  href="/forgot-password"
-                  className="primary text-xs underline text-primary font-bold"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              </div>
-              <Button
-                isLoading={isPending} loadingText="Signing in..."
-                type="submit"
-                className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
-              >
-                Login
-              </Button>
-            </form>
-          </Form>
-        </div>
-      </div>
-    </div>
+          </div>
+          <Button
+            isLoading={isPending} loadingText="Signing in..."
+            type="submit"
+            className="w-full h-[52px]  text-white text-sm font-medium rounded-lg mt-2"
+          >
+            Login
+          </Button>
+        </form>
+      </Form>
+    </>
   );
 }

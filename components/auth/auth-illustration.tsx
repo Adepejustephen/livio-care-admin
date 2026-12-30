@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { motion } from "framer-motion";
 import { Stethoscope, Heartbeat, Wheelchair, FirstAid, Syringe, Hospital } from "@/components/icons/medical";
 
@@ -12,7 +13,8 @@ const floatingIcons = [
   { Icon: Hospital, label: "Facilities" },
 ];
 
-export function AuthIllustration() {
+// Memoized because the particles are placed at random: redrawing would make them jump
+export const AuthIllustration = memo(function AuthIllustration() {
   return (
     <div className="h-screen sticky top-0 left-0 rounded-tr-3xl bg-gradient-to-br from-[#F9F5FF] to-[#FDF7FA] w-1/2 hidden lg:flex items-center justify-center">
       <div className="relative w-[600px] h-[600px]">
@@ -133,4 +135,4 @@ export function AuthIllustration() {
       </div>
     </div>
   );
-}
+});

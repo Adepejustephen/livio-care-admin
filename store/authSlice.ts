@@ -10,10 +10,26 @@ import {
 
 
 
+/** What an authenticator app needs to add the account. Shown once, never stored. */
+export interface AuthenticatorSetup {
+  secret: string;
+  uri: string;
+}
+
+/** A login waiting for its code. The password is needed to restart it once it expires. */
+export interface PendingLogin {
+  email: string;
+  password: string;
+  challengeId: string;
+  expiresAt: number;
+  /** Set until the account has a confirmed authenticator app. */
+  setup: AuthenticatorSetup | null;
+}
+
 type InitialState = {
   user: User | null;
   email: string;
-  password: string;
+  login: PendingLogin | null;
   token: string | null;
   /** False until the stored session has been checked after a page load. */
   ready: boolean;
@@ -24,7 +40,7 @@ type Actions = {
   setReset: () => void;
   setUser: (user: InitialState["user"]) => void;
   setEmail: (user: InitialState["email"]) => void;
-  setPassword: (user: InitialState["password"]) => void;
+  setLogin: (login: InitialState["login"]) => void;
   setToken: (user: InitialState["token"]) => void;
   setSession: (user: User, token: string) => void;
   setReady: (ready: boolean) => void;
@@ -35,7 +51,7 @@ type Actions = {
 const initialState: InitialState = {
   user: null,
   email: "",
-  password: "",
+  login: null,
   token: null,
   ready: false,
   authorities: [],
@@ -44,10 +60,10 @@ const initialState: InitialState = {
 const reducer = combine(initialState, (set) => ({
   setUser: (user: InitialState["user"]) => set({ user }),
   setEmail: (email: InitialState["email"]) => set({ email }),
-  setPassword: (password: InitialState["password"]) => set({ password }),
+  setLogin: (login: InitialState["login"]) => set({ login }),
   setToken: (token: InitialState["token"]) => set({ token }),
   setSession: (user: User, token: string) =>
-    set({ user, token, email: "", password: "" }),
+    set({ user, token, email: "", login: null }),
   setReady: (ready: boolean) => set({ ready }),
   setAuthorities: (authorities: InitialState["authorities"]) => {
     set({ authorities });
@@ -66,8 +82,8 @@ export const baseReducer = create(reducer);
 export const {
   useUser,
   useEmail,
-  usePassword,
-  useSetPassword,
+  useLogin,
+  useSetLogin,
   useSetUser,
   useSetEmail,
   useToken,

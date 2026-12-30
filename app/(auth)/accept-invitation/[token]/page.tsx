@@ -1,7 +1,6 @@
 "use client";
 
 import { LoadingText } from "@/components/ui/loading-text";
-import { AuthIllustration } from "@/components/auth/auth-illustration";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -20,11 +19,10 @@ import { HiOutlineEyeSlash } from "react-icons/hi2";
 import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { noAuthGetRequest } from "@/api/axiosIntance";
+import { noAuthGetRequest, noAuthPostRequest } from "@/api/axiosIntance";
 import { getApiErrorMessage } from "@/lib/apiError";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { signIn } from "@/lib/session/client";
 
 const formSchema = z.object({
   password: z
@@ -75,7 +73,6 @@ export default function AcceptInvitePage() {
     refetchOnWindowFocus: false,
   });
   const invite: Invite | undefined = inviteResponse?.data?.data ?? inviteResponse?.data;
-  const [signedIn, setSignedIn] = useState(false);
   
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -86,19 +83,16 @@ export default function AcceptInvitePage() {
   });
   
   const { mutateAsync, isPending } = useMutation({
-    mutationFn: (payload: Payload) => signIn("accept-invitation", payload),
+    mutationFn: (payload: Payload) => noAuthPostRequest("super-admin/invitations/accept-invitation/", payload),
   });
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
     try {
-      const response = await mutateAsync({
+      await mutateAsync({
         token: String(token),
         password: values.password,
       });
-      // The response body is undocumented: sign in if it carries a session,
-      // otherwise send the new member to the login page.
-      if (response.started) setSignedIn(true);
-
+      // Every login needs an authenticator app, so the new member signs in and sets it up next
       setOpenSuccess(true);
     } catch (error) {
       toast.error(getApiErrorMessage(error, "Failed to accept invitation"));
@@ -108,7 +102,7 @@ export default function AcceptInvitePage() {
   // ✅ Show loading state while fetching invitation
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center">
+      <div className="flex items-center justify-center py-10">
         <LoadingText>Loading invitation...</LoadingText>
       </div>
     );
@@ -116,7 +110,7 @@ export default function AcceptInvitePage() {
 
   if (isError || !invite) {
     return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 text-center">
+      <div className="flex flex-col items-center gap-4 text-center">
         <h1 className="text-xl font-semibold">This invitation is not available</h1>
         <p className="text-sm text-[#666666]">
           It may have expired or been cancelled. Ask an administrator for a new one.
@@ -127,152 +121,137 @@ export default function AcceptInvitePage() {
   }
 
   return (
-    <div className="flex relative h-screen overflow-auto custom-scrollbar">
-      <AuthIllustration />
-      <div className="h-full flex items-center justify-center bg-white lg:w-1/2">
-        <div className="w-full max-w-[480px] p-6 md:p-8">
-          <div className="flex justify-center mb-8">
-            <Image
-              src="/logo.svg"
-              alt="Livio Care Logo"
-              width={120}
-              height={40}
-              priority
-            />
-          </div>
-
-          <div className="text-center mb-10">
-            <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
-              Welcome to Livio Care
-            </h1>
-            <p className="text-[14px] text-[#666666]">
-              Kindly enter the details to proceed
-            </p>
-          </div>
-
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                {/* ✅ Name Field */}
-                <div className="space-y-2">
-                  <label className="text-[14px] font-medium text-[#1A1A1A] block">
-                    Name
-                  </label>
-                  <Input
-                    placeholder="Enter Name"
-                    type="text"
-                    value={invite ? `${invite.first_name} ${invite.last_name}` : ""}
-                    disabled
-                    className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
-                  />
-                </div>
-
-                {/* ✅ Email Field */}
-                <div className="space-y-2">
-                  <label className="text-[14px] font-medium text-[#1A1A1A] block">
-                    Email Address
-                  </label>
-                  <Input
-                    placeholder="Enter email address"
-                    type="email"
-                    value={invite?.email || ""}
-                    disabled
-                    className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
-                  />
-                </div>
-
-                {/* ✅ Role Field */}
-                <div className="space-y-2 col-span-2">
-                  <label className="text-[14px] font-medium text-[#1A1A1A] block">
-                    Role
-                  </label>
-                  <Input
-                    placeholder="Role"
-                    type="text"
-                    value={invite?.role_name || ""}
-                    disabled
-                    className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
-                  />
-                </div>
-
-                {/* Password Field */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-secondary block">
-                    Password
-                  </label>
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <div className="relative">
-                            <Input
-                              placeholder="Enter password"
-                              type={showPwd ? "text" : "password"}
-                              className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
-                              {...field}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPwd((prev) => !prev)}
-                              className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
-                            >
-                              {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
-                            </button>
-                          </div>
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-
-                {/* Confirm Password Field */}
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-secondary block">
-                    Confirm Password
-                  </label>
-                  <FormField
-                    control={form.control}
-                    name="confirm_password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <div className="relative">
-                            <Input
-                              placeholder="Confirm password"
-                              type={showPwd ? "text" : "password"}
-                              className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
-                              {...field}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setShowPwd((prev) => !prev)}
-                              className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
-                            >
-                              {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
-                            </button>
-                          </div>
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
-              
-              <Button
-                isLoading={isPending} loadingText="Accepting..."
-                type="submit"
-                className="w-full h-[52px] text-white text-sm font-medium rounded-lg mt-2"
-              >
-                Accept Invitation
-              </Button>
-            </form>
-          </Form>
-        </div>
+    <>
+      <div className="text-center mb-10">
+        <h1 className="text-[24px] font-semibold text-[#1A1A1A] mb-2">
+          Welcome to Livio Care
+        </h1>
+        <p className="text-[14px] text-[#666666]">
+          Kindly enter the details to proceed
+        </p>
       </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="grid grid-cols-2 gap-4">
+            {/* ✅ Name Field */}
+            <div className="space-y-2">
+              <label className="text-[14px] font-medium text-[#1A1A1A] block">
+                Name
+              </label>
+              <Input
+                placeholder="Enter Name"
+                type="text"
+                value={invite ? `${invite.first_name} ${invite.last_name}` : ""}
+                disabled
+                className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
+              />
+            </div>
+
+            {/* ✅ Email Field */}
+            <div className="space-y-2">
+              <label className="text-[14px] font-medium text-[#1A1A1A] block">
+                Email Address
+              </label>
+              <Input
+                placeholder="Enter email address"
+                type="email"
+                value={invite?.email || ""}
+                disabled
+                className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
+              />
+            </div>
+
+            {/* ✅ Role Field */}
+            <div className="space-y-2 col-span-2">
+              <label className="text-[14px] font-medium text-[#1A1A1A] block">
+                Role
+              </label>
+              <Input
+                placeholder="Role"
+                type="text"
+                value={invite?.role_name || ""}
+                disabled
+                className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
+              />
+            </div>
+
+            {/* Password Field */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-secondary block">
+                Password
+              </label>
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <div className="relative">
+                        <Input
+                          placeholder="Enter password"
+                          type={showPwd ? "text" : "password"}
+                          className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
+                          {...field}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPwd((prev) => !prev)}
+                          className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
+                        >
+                          {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
+                        </button>
+                      </div>
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Confirm Password Field */}
+            <div className="space-y-2">
+              <label className="text-sm font-medium text-secondary block">
+                Confirm Password
+              </label>
+              <FormField
+                control={form.control}
+                name="confirm_password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <div className="relative">
+                        <Input
+                          placeholder="Confirm password"
+                          type={showPwd ? "text" : "password"}
+                          className="h-[52px] bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px]"
+                          {...field}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPwd((prev) => !prev)}
+                          className="absolute right-4 top-1/2 cursor-pointer transform -translate-y-1/2 text-[#666666]"
+                        >
+                          {showPwd ? <HiOutlineEyeSlash /> : <IoEyeSharp />}
+                        </button>
+                      </div>
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </div>
+              
+          <Button
+            isLoading={isPending} loadingText="Accepting..."
+            type="submit"
+            className="w-full h-[52px] text-white text-sm font-medium rounded-lg mt-2"
+          >
+            Accept Invitation
+          </Button>
+        </form>
+      </Form>
 
       {/* Success Modal */}
       <Dialog open={openSuccess} onOpenChange={setOpenSuccess}>
@@ -302,13 +281,13 @@ export default function AcceptInvitePage() {
 
             <Button
               className="mt-2 w-full h-12 bg-primary text-white font-medium rounded-lg"
-              onClick={() => router.push(signedIn ? "/dashboard" : "/login")}
+              onClick={() => router.push("/login")}
             >
-              {signedIn ? "Go to Dashboard" : "Go to Login"}
+              Go to Login
             </Button>
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

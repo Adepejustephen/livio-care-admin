@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { AuthIllustration } from "@/components/auth/auth-illustration";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -26,7 +25,6 @@ import { ApiResponseError } from "@/interfaces/axios";
 import { ServiceTypes } from "@/lib/config";
 import { useSetEmail } from "@/store";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -315,150 +313,112 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="flex relative h-screen overflow-auto custom-scrollbar">
-      <AuthIllustration />
-      <div className="min-h-screen flex items-center justify-center pt-20 bg-white lg:w-1/2">
-        <div className="w-full max-w-[480px] mx-auto p-6 md:px-8 pb-10">
-          <div className="flex justify-center mb-6">
-            <Image
-              src="/logo.svg"
-              alt="Livio Care Logo"
-              width={120}
-              height={40}
-              priority
-            />
-          </div>
+    <>
+      <div className="text-center mb-6">
+        <h1 className="text-2xl font-semibold text-[#1A1A1A] mb-2">
+          Create an account
+        </h1>
+        <p className="text-sm text-[#666666]">
+          Sign up to discover more about the Livio Care management platform
+        </p>
+      </div>
 
-          <div className="text-center mb-6">
-            <h1 className="text-2xl font-semibold text-[#1A1A1A] mb-2">
-              Create an account
-            </h1>
-            <p className="text-sm text-[#666666]">
-              Sign up to discover more about the Livio Care management platform
-            </p>
-          </div>
+      <div className="bg-primary text-white text-xs font-medium px-4 py-2 rounded-lg mx-auto w-fit mb-5">
+        Step {step} of 3
+      </div>
 
-          <div className="bg-primary text-white text-xs font-medium px-4 py-2 rounded-lg mx-auto w-fit mb-5">
-            Step {step} of 3
-          </div>
-
-          {/* Step 1: Personal Information */}
-          {step === 1 && (
-            <div className="animate-in slide-in-from-right-5 duration-300">
-              <Form {...stepOneForm}>
-                <form
-                  key={1}
-                  onSubmit={stepOneForm.handleSubmit(onStepOneSubmit)}
-                  className="space-y-3"
-                >
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-[#1A1A1A] block">
-                        First Name
-                      </label>
-                      <FormField
-                        control={stepOneForm.control}
-                        name="first_name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormControl>
-                              <Input
-                                placeholder="Enter first name"
-                                className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage className="text-[12px] mt-1" />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-[#1A1A1A] block">
-                        Last Name
-                      </label>
-                      <FormField
-                        control={stepOneForm.control}
-                        name="last_name"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormControl>
-                              <Input
-                                placeholder="Enter last name"
-                                className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-sm focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage className="text-xs mt-1" />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-[#1A1A1A] block">
-                        Work Email Address
-                      </label>
-                      <FormField
-                        control={stepOneForm.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormControl>
-                              <Input
-                                placeholder="Enter work email address"
-                                type="email"
-                                className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-sm focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage className="text-xs mt-1" />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="space-y-2">
-                      <label className="text-sm font-medium text-[#1A1A1A] block">
-                        Mobile Number
-                      </label>
-                      <FormField
-                        control={stepOneForm.control}
-                        name="phone_number"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormControl>
-                              <Input
-                                placeholder="Enter mobile number"
-                                type="tel"
-                                className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                                {...field}
-                              />
-                            </FormControl>
-                            <FormMessage className="text-xs mt-1" />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
+      {/* Step 1: Personal Information */}
+      {step === 1 && (
+        <div className="animate-in slide-in-from-right-5 duration-300">
+          <Form {...stepOneForm}>
+            <form
+              key={1}
+              onSubmit={stepOneForm.handleSubmit(onStepOneSubmit)}
+              className="space-y-3"
+            >
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[#1A1A1A] block">
+                    First Name
+                  </label>
                   <FormField
                     control={stepOneForm.control}
-                    name="agency_name"
+                    name="first_name"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          Service Name
-                        </FormLabel>
-                        <FormDescription className="text-xs text-gray-500">
-                          Best describes the setting your team delivers care
-                        </FormDescription>
                         <FormControl>
                           <Input
-                            placeholder="Enter service name"
+                            placeholder="Enter first name"
+                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage className="text-[12px] mt-1" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[#1A1A1A] block">
+                    Last Name
+                  </label>
+                  <FormField
+                    control={stepOneForm.control}
+                    name="last_name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            placeholder="Enter last name"
+                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-sm focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage className="text-xs mt-1" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[#1A1A1A] block">
+                    Work Email Address
+                  </label>
+                  <FormField
+                    control={stepOneForm.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            placeholder="Enter work email address"
+                            type="email"
+                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-sm focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage className="text-xs mt-1" />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-[#1A1A1A] block">
+                    Mobile Number
+                  </label>
+                  <FormField
+                    control={stepOneForm.control}
+                    name="phone_number"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Input
+                            placeholder="Enter mobile number"
+                            type="tel"
                             className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
                             {...field}
                           />
@@ -467,378 +427,401 @@ export default function SignUpPage() {
                       </FormItem>
                     )}
                   />
+                </div>
+              </div>
 
-                  <Button
-                    type="submit"
-                    className="w-full text-sm font-medium rounded-lg"
-                  >
-                    Next
-                  </Button>
-                </form>
-              </Form>
-            </div>
-          )}
+              <FormField
+                control={stepOneForm.control}
+                name="agency_name"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      Service Name
+                    </FormLabel>
+                    <FormDescription className="text-xs text-gray-500">
+                      Best describes the setting your team delivers care
+                    </FormDescription>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter service name"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
 
-          {/* Step 2: Address & Location Details */}
-          {step === 2 && (
-            <div className="animate-in slide-in-from-right-5 duration-300">
-              <Form {...stepTwoForm}>
-                <form
-                  key={2}
-                  onSubmit={stepTwoForm.handleSubmit(onStepTwoSubmit)}
-                  className="space-y-3"
-                >
-                  <FormField
-                    control={stepTwoForm.control}
-                    name="postal_code"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          Service Postcode
-                        </FormLabel>
-                        <FormControl>
-                          <div className="relative">
-                            <Input
-                              placeholder="Enter service postcode (e.g., SW1A 1AA)"
-                              className={`bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95] ${
-                                postcodeValid === true
-                                  ? "border-green-500"
-                                  : postcodeValid === false
-                                  ? "border-red-500"
-                                  : ""
-                              }`}
-                              {...field}
-                              onChange={(e) => {
-                                field.onChange(e);
-                                setPostcodeValid(null);
-                              }}
-                            />
-                            {isValidatingPostcode && (
-                              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#4C1D95]"></div>
-                              </div>
-                            )}
-                            {postcodeValid === true && (
-                              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                                <div className="text-green-500">✓</div>
-                              </div>
-                            )}
-                            {postcodeValid === false && (
-                              <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
-                                <div className="text-red-500">✗</div>
-                              </div>
-                            )}
-                          </div>
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                        {postcodeData && (
-                          <div className="text-xs text-green-600 mt-1">
-                            ✓ Valid postcode in {postcodeData.admin_district},{" "}
-                            {postcodeData.country}
+              <Button
+                type="submit"
+                className="w-full text-sm font-medium rounded-lg"
+              >
+                Next
+              </Button>
+            </form>
+          </Form>
+        </div>
+      )}
+
+      {/* Step 2: Address & Location Details */}
+      {step === 2 && (
+        <div className="animate-in slide-in-from-right-5 duration-300">
+          <Form {...stepTwoForm}>
+            <form
+              key={2}
+              onSubmit={stepTwoForm.handleSubmit(onStepTwoSubmit)}
+              className="space-y-3"
+            >
+              <FormField
+                control={stepTwoForm.control}
+                name="postal_code"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      Service Postcode
+                    </FormLabel>
+                    <FormControl>
+                      <div className="relative">
+                        <Input
+                          placeholder="Enter service postcode (e.g., SW1A 1AA)"
+                          className={`bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95] ${
+                            postcodeValid === true
+                              ? "border-green-500"
+                              : postcodeValid === false
+                              ? "border-red-500"
+                              : ""
+                          }`}
+                          {...field}
+                          onChange={(e) => {
+                            field.onChange(e);
+                            setPostcodeValid(null);
+                          }}
+                        />
+                        {isValidatingPostcode && (
+                          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#4C1D95]"></div>
                           </div>
                         )}
-                      </FormItem>
+                        {postcodeValid === true && (
+                          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                            <div className="text-green-500">✓</div>
+                          </div>
+                        )}
+                        {postcodeValid === false && (
+                          <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                            <div className="text-red-500">✗</div>
+                          </div>
+                        )}
+                      </div>
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                    {postcodeData && (
+                      <div className="text-xs text-green-600 mt-1">
+                        ✓ Valid postcode in {postcodeData.admin_district},{" "}
+                        {postcodeData.country}
+                      </div>
                     )}
-                  />
+                  </FormItem>
+                )}
+              />
 
-                  <FormField
-                    control={stepTwoForm.control}
-                    name="address"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          Address Line 1
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Enter house number and street name"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
+              <FormField
+                control={stepTwoForm.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      Address Line 1
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter house number and street name"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
 
-                  <FormField
-                    control={stepTwoForm.control}
-                    name="city"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          City/Town
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Enter city or town"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
+              <FormField
+                control={stepTwoForm.control}
+                name="city"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      City/Town
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter city or town"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
 
-                  <FormField
-                    control={stepTwoForm.control}
-                    name="county"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          County (Optional)
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Enter county"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
+              <FormField
+                control={stepTwoForm.control}
+                name="county"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      County (Optional)
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter county"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
 
-                  <div className="flex gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={goBack}
-                      className="w-full"
-                    >
-                      Back
-                    </Button>
-                    <Button
-                      type="submit"
-                      className="w-full text-sm font-medium rounded-lg"
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            </div>
-          )}
-
-          {/* Step 3: Service Details & Password */}
-          {step === 3 && (
-            <div className="animate-in slide-in-from-right-5 duration-300">
-              <Form {...stepThreeForm}>
-                <form
-                  key={3}
-                  onSubmit={stepThreeForm.handleSubmit(onStepThreeSubmit)}
-                  className="space-y-3"
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={goBack}
+                  className="w-full"
                 >
-                  <FormField
-                    control={stepThreeForm.control}
-                    name="services_offered"
-                    render={() => (
-                      <FormItem>
-                        <div className="mb-4">
-                          <FormLabel className="text-sm font-medium">
-                            Services Offered
-                          </FormLabel>
-                          <FormDescription className="text-xs text-gray-500">
-                            Select all services that your agency provides
-                          </FormDescription>
-                        </div>
-                        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
-                          {ServiceTypes.map((service) => (
-                            <FormField
-                              key={service.id}
-                              control={stepThreeForm.control}
-                              name="services_offered"
-                              render={({ field }) => {
-                                return (
-                                  <FormItem
-                                    key={service.id}
-                                    className="flex flex-row items-start space-x-3 space-y-0"
-                                  >
-                                    <FormControl>
-                                      <Checkbox
-                                        checked={field.value?.includes(
-                                          service.id
-                                        )}
-                                        onCheckedChange={(checked) => {
-                                          return checked
-                                            ? field.onChange([
-                                                ...field.value,
-                                                service.id,
-                                              ])
-                                            : field.onChange(
-                                                field.value?.filter(
-                                                  (value) =>
-                                                    value !== service.id
-                                                )
-                                              );
-                                        }}
-                                      />
-                                    </FormControl>
-                                    <FormLabel className="text-sm font-normal">
-                                      {service.label}
-                                    </FormLabel>
-                                  </FormItem>
-                                );
-                              }}
-                            />
-                          ))}
-                        </div>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={stepThreeForm.control}
-                    name="no_of_sites"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          Number of Sites
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Enter number of sites"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={stepThreeForm.control}
-                      name="no_of_active_clients"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-sm font-medium">
-                            Number of Service Users
-                          </FormLabel>
-                          <Select
-                            onValueChange={field.onChange}
-                            defaultValue={field.value}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]">
-                                <SelectValue placeholder="Select number" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="10">1-10</SelectItem>
-                              <SelectItem value="20">11-20</SelectItem>
-                              <SelectItem value="50">21-50</SelectItem>
-                              <SelectItem value="100">51-100</SelectItem>
-                              <SelectItem value="500">101-500</SelectItem>
-                              <SelectItem value="500+">500+</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage className="text-xs mt-1" />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={stepThreeForm.control}
-                      name="no_of_active_carers"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-sm font-medium">
-                            Number of Carers
-                          </FormLabel>
-                          <Select
-                            onValueChange={field.onChange}
-                            defaultValue={field.value}
-                          >
-                            <FormControl>
-                              <SelectTrigger className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]">
-                                <SelectValue placeholder="Select number" />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                              <SelectItem value="10">1-10</SelectItem>
-                              <SelectItem value="20">11-20</SelectItem>
-                              <SelectItem value="50">21-50</SelectItem>
-                              <SelectItem value="100">51-100</SelectItem>
-                              <SelectItem value="500">101-500</SelectItem>
-                              <SelectItem value="500+">500+</SelectItem>
-                            </SelectContent>
-                          </Select>
-                          <FormMessage className="text-xs mt-1" />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-
-                  <FormField
-                    control={stepThreeForm.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          Password
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Enter password"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                            type="password"
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
-
-                  <FormField
-                    control={stepThreeForm.control}
-                    name="confirm_password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="text-sm font-medium">
-                          Confirm Password
-                        </FormLabel>
-                        <FormControl>
-                          <Input
-                            placeholder="Confirm password"
-                            className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
-                            {...field}
-                            type="password"
-                          />
-                        </FormControl>
-                        <FormMessage className="text-xs mt-1" />
-                      </FormItem>
-                    )}
-                  />
-
-                  <div className="flex gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={goBack}
-                      className="w-full"
-                    >
-                      Back
-                    </Button>
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      isLoading={isPending} loadingText="Submitting..."
-                    >
-                      Submit
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            </div>
-          )}
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  className="w-full text-sm font-medium rounded-lg"
+                >
+                  Next
+                </Button>
+              </div>
+            </form>
+          </Form>
         </div>
-      </div>
-    </div>
+      )}
+
+      {/* Step 3: Service Details & Password */}
+      {step === 3 && (
+        <div className="animate-in slide-in-from-right-5 duration-300">
+          <Form {...stepThreeForm}>
+            <form
+              key={3}
+              onSubmit={stepThreeForm.handleSubmit(onStepThreeSubmit)}
+              className="space-y-3"
+            >
+              <FormField
+                control={stepThreeForm.control}
+                name="services_offered"
+                render={() => (
+                  <FormItem>
+                    <div className="mb-4">
+                      <FormLabel className="text-sm font-medium">
+                        Services Offered
+                      </FormLabel>
+                      <FormDescription className="text-xs text-gray-500">
+                        Select all services that your agency provides
+                      </FormDescription>
+                    </div>
+                    <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {ServiceTypes.map((service) => (
+                        <FormField
+                          key={service.id}
+                          control={stepThreeForm.control}
+                          name="services_offered"
+                          render={({ field }) => {
+                            return (
+                              <FormItem
+                                key={service.id}
+                                className="flex flex-row items-start space-x-3 space-y-0"
+                              >
+                                <FormControl>
+                                  <Checkbox
+                                    checked={field.value?.includes(
+                                      service.id
+                                    )}
+                                    onCheckedChange={(checked) => {
+                                      return checked
+                                        ? field.onChange([
+                                            ...field.value,
+                                            service.id,
+                                          ])
+                                        : field.onChange(
+                                            field.value?.filter(
+                                              (value) =>
+                                                value !== service.id
+                                            )
+                                          );
+                                    }}
+                                  />
+                                </FormControl>
+                                <FormLabel className="text-sm font-normal">
+                                  {service.label}
+                                </FormLabel>
+                              </FormItem>
+                            );
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={stepThreeForm.control}
+                name="no_of_sites"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      Number of Sites
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter number of sites"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
+
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={stepThreeForm.control}
+                  name="no_of_active_clients"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium">
+                        Number of Service Users
+                      </FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]">
+                            <SelectValue placeholder="Select number" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="10">1-10</SelectItem>
+                          <SelectItem value="20">11-20</SelectItem>
+                          <SelectItem value="50">21-50</SelectItem>
+                          <SelectItem value="100">51-100</SelectItem>
+                          <SelectItem value="500">101-500</SelectItem>
+                          <SelectItem value="500+">500+</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="text-xs mt-1" />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={stepThreeForm.control}
+                  name="no_of_active_carers"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium">
+                        Number of Carers
+                      </FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        defaultValue={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]">
+                            <SelectValue placeholder="Select number" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="10">1-10</SelectItem>
+                          <SelectItem value="20">11-20</SelectItem>
+                          <SelectItem value="50">21-50</SelectItem>
+                          <SelectItem value="100">51-100</SelectItem>
+                          <SelectItem value="500">101-500</SelectItem>
+                          <SelectItem value="500+">500+</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage className="text-xs mt-1" />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={stepThreeForm.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      Password
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Enter password"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                        type="password"
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={stepThreeForm.control}
+                name="confirm_password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-sm font-medium">
+                      Confirm Password
+                    </FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="Confirm password"
+                        className="bg-[#F9FAFB] border-[#E5E7EB] rounded-lg px-4 text-[14px] focus:ring-1 focus:ring-[#4C1D95] focus:border-[#4C1D95]"
+                        {...field}
+                        type="password"
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs mt-1" />
+                  </FormItem>
+                )}
+              />
+
+              <div className="flex gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={goBack}
+                  className="w-full"
+                >
+                  Back
+                </Button>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  isLoading={isPending} loadingText="Submitting..."
+                >
+                  Submit
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </div>
+      )}
+    </>
   );
 }

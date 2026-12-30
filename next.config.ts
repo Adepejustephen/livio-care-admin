@@ -8,7 +8,11 @@ const nextConfig: NextConfig = {
   },
   // Agency sign-up belongs to the agency portal. Platform members join by invite.
   async redirects() {
-    return [{ source: "/signup", destination: "/login", permanent: false }];
+    return ["/signup", "/verify"].map((source) => ({
+      source,
+      destination: "/login",
+      permanent: false,
+    }));
   },
   images: {
     remotePatterns: [

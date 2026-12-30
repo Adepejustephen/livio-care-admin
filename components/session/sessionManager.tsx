@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { getRequest } from "@/api/axiosIntance";
 import { IDLE_TIMEOUT_MS, IDLE_WARNING_MS, TOUCH_INTERVAL_MS } from "@/lib/session/config";
 import {
   onRemoteSignOut,
@@ -12,7 +11,6 @@ import {
   touchSession,
   type SignOutReason,
 } from "@/lib/session/client";
-import { unwrap } from "@/lib/unwrap";
 import { baseReducer, useToken } from "@/store";
 
 const ACTIVITY_KEY = "livio:last-activity";
@@ -29,20 +27,6 @@ const announce = (reason: SignOutReason) => {
   }
 };
 
-// The cookie carries no personal details, so fetch them after a reload.
-const loadProfile = async () => {
-  const id = baseReducer.getState().user?.id;
-  if (id === undefined) return;
-  try {
-    const res = await getRequest("auth/profile/user/", { background: true });
-    const profile = unwrap<Partial<User>>(res.data);
-    const { user, setUser } = baseReducer.getState();
-    if (profile && user?.id === id) setUser({ ...user, ...profile, id });
-  } catch {
-    // The interface works without a name
-  }
-};
-
 /** Restores the session on load and ends it after a period without activity. */
 export default function SessionManager() {
   const signedIn = !!useToken();
@@ -50,7 +34,7 @@ export default function SessionManager() {
   useEffect(() => {
     // Earlier versions kept tokens and personal details here
     storage.set("auth", null);
-    restoreSession().then(loadProfile);
+    restoreSession();
     return onRemoteSignOut((reason) => {
       if (!baseReducer.getState().token) return;
       baseReducer.getState().setReset();
